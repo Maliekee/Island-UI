@@ -16,6 +16,10 @@ namespace Shared
     // Check has one other caller, ModUpdate's check at startup, which reads the answer and never
     // calls Download.
     //
+    // WHICH RELEASE: one request for the release list, and ReleaseChoice picks the one that fits
+    // this game's build. Check for updates only ever goes up; a repair (the coral notice's button)
+    // may go down to the release made for this game. The steps after are the same either way.
+    //
     // WHAT IS CHECKED, before anything is staged: the release names a version; the asset's
     // address is github.com, this repository, this tag, that file; GitHub lists a sha256 for
     // the file, which the bytes must match; the zip stays inside the mod's folders; the DLL
@@ -43,17 +47,32 @@ namespace Shared
             internal string browser_download_url;
         }
 
-        private static ReleaseJson ParseRelease(string text)
+        // the list GitHub gives, newest first; anything in it that is not an object is skipped
+        private static List<ReleaseJson> ParseReleases(string text)
         {
-            JObject root;
+            JArray root;
             try
             {
-                root = JObject.Parse(text);
+                root = JArray.Parse(text);
             }
             catch (JsonException e)
             {
                 throw new UpdateFailure("release-bad", e.Message);
             }
+            var releases = new List<ReleaseJson>();
+            foreach (JToken token in root)
+            {
+                var release = token as JObject;
+                if (release != null)
+                {
+                    releases.Add(ParseRelease(release));
+                }
+            }
+            return releases;
+        }
+
+        private static ReleaseJson ParseRelease(JObject root)
+        {
             var release = new ReleaseJson
             {
                 tag_name = Value<string>(root, "tag_name"),
@@ -106,18 +125,24 @@ namespace Shared
         private readonly Assembly _assembly;
         private readonly string _name;
         private readonly string _version;
+        private readonly string _build;
+        private readonly bool _repair;
         private readonly UpdateNet _net = new UpdateNet();
 
         private volatile Step _step = Step.Closed;
         private volatile bool _downloading;
         private long _done;
 
-        internal UpdateFlow(UpdateDisk disk, Assembly assembly, string name, string version)
+        // repair: offer the release made for this game's build, older or newer than what is
+        // installed. Built on the main thread, where the game's build was read.
+        internal UpdateFlow(UpdateDisk disk, Assembly assembly, string name, string version, bool repair = false)
         {
             _disk = disk;
             _assembly = assembly;
             _name = name;
             _version = version;
+            _build = ModUpdate.GameBuild;
+            _repair = repair;
 #if DEBUG
             _armed = HarnessUp();
 #endif
@@ -129,6 +154,13 @@ namespace Shared
         internal string Tag { get; private set; }
         internal string Body { get; private set; }
         internal List<Part> Parts { get; private set; }
+        internal bool Repair { get { return _repair; } }
+        // why a check ended at UpToDate; Offer when it found one
+        internal ReleaseChoice.Outcome Outcome { get; private set; }
+        internal string Newest { get; private set; }        // the newest release, when it needs a newer game
+        internal string Installed { get; private set; }     // the version the choice went by
+        internal bool Untested { get; private set; }        // the offered release names its builds, and not this game's
+        internal bool Downgrade { get; private set; }       // the offer is older than what is installed
         internal string FailKind { get; private set; }
         internal string FailDetail { get; private set; }
 
@@ -226,40 +258,76 @@ namespace Shared
             return e is IOException && (code == 112 || code == 39);    // ERROR_DISK_FULL, ERROR_HANDLE_DISK_FULL
         }
 
-        // --- Check: one request for the latest release, and what it means for this game
+        // --- Check: one request for the release list, and what it means for this game
         private void Look()
         {
             var json = new MemoryStream();
-            _net.Get(LatestAddress(), ApiAllowed, json, UpdateRules.MaxJson, null);
-            ReleaseJson release = ParseRelease(Encoding.UTF8.GetString(json.ToArray()));
-            if (release.draft || release.prerelease || UpdateRules.ParseVersion(release.tag_name) == null)
-            {
-                throw new UpdateFailure("release-bad", release.tag_name ?? "");
-            }
+            _net.Get(ListAddress(), ApiAllowed, json, UpdateRules.MaxJson, null);
+            List<ReleaseJson> releases = ParseReleases(Encoding.UTF8.GetString(json.ToArray()));
 
-            var parts = new List<Part>();
+            // what is here: an update never adds a mod
+            var mods = new List<UpdateRules.Mod>();
+            var installed = new Dictionary<string, string>();
+            var copies = new Dictionary<string, List<string>>();
             foreach (UpdateRules.Mod mod in UpdateRules.Mods)
             {
-                List<string> copies = Copies(mod);
-                string installed = mod.Name == _name ? RunningVersion() : DiskVersion(copies);
-                if (installed == null)
+                List<string> found = Copies(mod);
+                string version = mod.Name == _name ? RunningVersion() : DiskVersion(found);
+                if (version != null)
                 {
-                    continue;   // not in this game: an update never adds a mod
+                    mods.Add(mod);
+                    installed[mod.Name] = version;
+                    copies[mod.Name] = found;
                 }
-                AssetJson asset = FindAsset(release, mod, installed);
-                if (asset == null)
-                {
-                    continue;
-                }
-                parts.Add(MakePart(release, mod, asset, installed, copies));
             }
-            if (parts.Count == 0)
+            Newest = "";
+            if (mods.Count == 0)
+            {
+                Outcome = ReleaseChoice.Outcome.UpToDate;
+                Advance(Step.UpToDate);
+                return;
+            }
+
+            // the release is chosen by the first mod here: Island UI by the tag, Island Ex alone
+            // by the version in its own zip's name
+            UpdateRules.Mod lead = mods[0];
+            var candidates = new List<ReleaseChoice.Release>();
+            foreach (ReleaseJson release in releases)
+            {
+                candidates.Add(new ReleaseChoice.Release { Version = LeadVersion(release, lead), Body = release.body });
+            }
+            ReleaseChoice.Choice choice = ReleaseChoice.Choose(candidates, _build, installed[lead.Name], _repair);
+            Installed = installed[lead.Name];
+            Newest = choice.Newest.TrimStart('v');
+            Outcome = choice.Outcome;
+            if (choice.Outcome != ReleaseChoice.Outcome.Offer)
             {
                 Advance(Step.UpToDate);
                 return;
             }
-            Tag = release.tag_name;
-            Body = release.body;
+
+            ReleaseJson chosen = releases[choice.Index];
+            ReleaseChoice.Builds builds = ReleaseChoice.ReadBuilds(chosen.body);
+            DateTime? game = ReleaseChoice.ParseBuild(_build);
+            Untested = builds.Named && game.HasValue && !ReleaseChoice.TestedOn(builds, game);
+            var parts = new List<Part>();
+            foreach (UpdateRules.Mod mod in mods)
+            {
+                AssetJson asset = FindAsset(chosen, mod, installed[mod.Name], _repair);
+                if (asset != null)
+                {
+                    parts.Add(MakePart(chosen, mod, asset, installed[mod.Name], copies[mod.Name]));
+                }
+            }
+            if (parts.Count == 0)
+            {
+                Outcome = _repair ? ReleaseChoice.Outcome.AlreadyFits : ReleaseChoice.Outcome.UpToDate;
+                Advance(Step.UpToDate);
+                return;
+            }
+            Tag = chosen.tag_name;
+            Body = ReleaseChoice.WithoutHidden(chosen.body);
+            Downgrade = UpdateRules.IsNewer(Installed, candidates[choice.Index].Version);
             Parts = parts;
             long total = 0;
             foreach (Part part in parts)
@@ -270,19 +338,51 @@ namespace Shared
             Advance(Step.Offer);
         }
 
-        // the mod's own asset in this release, when it is newer than what is installed. Island
-        // UI's version is the tag; Island Ex has its own, in its file name.
-        private static AssetJson FindAsset(ReleaseJson release, UpdateRules.Mod mod, string installed)
+        // what a release is compared by: its tag for Island UI, its zip's version for Island Ex.
+        // Null for a draft or a pre-release, which are never offered, and for a release without
+        // the mod.
+        private static string LeadVersion(ReleaseJson release, UpdateRules.Mod lead)
+        {
+            if (release.draft || release.prerelease)
+            {
+                return null;
+            }
+            if (lead == UpdateRules.Mods[0])
+            {
+                return release.tag_name;
+            }
+            foreach (AssetJson asset in release.assets)
+            {
+                string version = AssetVersion(asset, lead);
+                if (version != null)
+                {
+                    return version;
+                }
+            }
+            return null;
+        }
+
+        // the version in a mod's zip name, Island-Ex-v0.9.4.zip; null when it is not that mod's
+        private static string AssetVersion(AssetJson asset, UpdateRules.Mod mod)
+        {
+            string name = asset.name ?? "";
+            if (!name.StartsWith(mod.Asset, StringComparison.Ordinal) || !name.EndsWith(".zip", StringComparison.Ordinal))
+            {
+                return null;
+            }
+            string version = name.Substring(mod.Asset.Length, name.Length - mod.Asset.Length - 4);
+            return UpdateRules.ParseVersion(version) != null ? version : null;
+        }
+
+        // the mod's own asset in this release, when it is newer than what is installed; for a
+        // repair, when it is any other version. Island UI's version is the tag; Island Ex has its
+        // own, in its file name.
+        private static AssetJson FindAsset(ReleaseJson release, UpdateRules.Mod mod, string installed, bool repair)
         {
             foreach (AssetJson asset in release.assets)
             {
-                string name = asset.name ?? "";
-                if (!name.StartsWith(mod.Asset, StringComparison.Ordinal) || !name.EndsWith(".zip", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-                string version = name.Substring(mod.Asset.Length, name.Length - mod.Asset.Length - 4);
-                if (UpdateRules.ParseVersion(version) != null && UpdateRules.IsNewer(version, installed))
+                string version = AssetVersion(asset, mod);
+                if (version != null && (UpdateRules.IsNewer(version, installed) || repair && UpdateRules.IsNewer(installed, version)))
                 {
                     return asset;
                 }
@@ -496,9 +596,9 @@ namespace Shared
             return Armed("ISLAND_UPDATE_TEST_PRETEND") ?? _version;
         }
 
-        private static string LatestAddress()
+        private static string ListAddress()
         {
-            return TestSource != null ? TestSource + "/repos/" + UpdateRules.Repo + "/releases/latest" : UpdateRules.LatestApi;
+            return TestSource != null ? TestSource + "/repos/" + UpdateRules.Repo + "/releases?per_page=30" : ReleaseChoice.ListApi;
         }
 
         private static string AssetAddress(string tag, AssetJson asset)
@@ -521,9 +621,9 @@ namespace Shared
             return _version;
         }
 
-        private static string LatestAddress()
+        private static string ListAddress()
         {
-            return UpdateRules.LatestApi;
+            return ReleaseChoice.ListApi;
         }
 
         private static string AssetAddress(string tag, AssetJson asset)

@@ -95,6 +95,41 @@ bonds.you.head=あなたへ
 bonds.you.head.help=あなたへの愛情
 bonds.you.loves=あなたを愛している
 
+capsule.add_body=体を入れる
+
+capsule.badge.belongs=このセルではない：{0}のセルへ
+capsule.badge.not_part=パーツではない：光らない
+capsule.badge.pick=クリック  →  ここに合うもの
+capsule.badge.route={0}のセルへ
+capsule.hint.fix=Ctrl+クリック／右クリック  →  {0}
+
+capsule.cancel=キャンセル
+
+capsule.confirm=確定
+
+capsule.hint.complete=完成
+capsule.hint.far=カプセルのそばで結合できる
+capsule.hint.robots.other=ロボットパーツ{0}個
+capsule.hint.whole=体がまるごと消費される
+
+capsule.part.body=体
+capsule.part.breasts=胸
+capsule.part.head=頭
+capsule.part.left_arm=左腕
+capsule.part.left_leg=左脚
+capsule.part.male=男性パーツ
+capsule.part.right_arm=右腕
+capsule.part.right_leg=右脚
+
+capsule.pick.more=範囲内にあと{0}個
+capsule.pick.none=合うパーツがない
+capsule.pick.whole=まるごと消費
+capsule.pick.your_bag=自分のバッグ
+
+capsule.title=アンドロイド組立
+
+capsule.whole_body=体まるごと
+
 card.attack=攻撃力
 card.bench=作業台
 
@@ -248,6 +283,14 @@ console.unknown=不明なコマンド {0}
 console.unknown.help=（{0}で一覧）
 console.welcome.other=ゲームのコマンドライン。コマンドは{0}個、{1}で一覧を表示。
 
+craft.group.costume=衣装
+craft.group.decoration=装飾
+craft.group.facility=施設
+craft.group.food=食べ物
+craft.group.none=なし
+craft.group.other=その他
+craft.group.weapon=武器
+
 craft.no_matches=該当なし
 
 craft.section.bench_numbered=作業台 {0}
@@ -275,6 +318,11 @@ craft.section.type.shoes=靴
 craft.section.type.support=サポート
 craft.section.type.tool=道具
 craft.section.type.tool2=道具2
+
+craft.sections.by_bench=作業台ごとに表示
+craft.sections.by_bench_tip=レシピを作る場所ごとに並べます：手作業、次に近くの作業台と職人。
+craft.sections.by_group=グループごとに表示
+craft.sections.by_group_tip=レシピをゲームのグループごとに並べます：施設・武器・衣装・装飾・食べ物・その他。
 
 
 dossier.always_run=常に走る
@@ -360,7 +408,7 @@ drop.walk_use_on=歩いて行って使う  →  {0}
 gamever.build=ゲームのビルド: {0}
 gamever.build_unknown=不明
 gamever.dismiss=ゲームが更新されるまで隠す
-gamever.failed_body={0}。これらの部分は動作していませんが、それ以外は動作しています。新しいバージョンのMODならこのゲームに合うかもしれません。
+gamever.failed_body_other={0}。これらの部分は動作していませんが、それ以外は動作しています。別のバージョンのMODならこのゲームに合うかもしれません。
 gamever.failed_part.other={1}: {0}か所
 gamever.failed_title=このバージョンのゲームでは一部が読み込まれませんでした
 gamever.untested_body=問題なく動くかもしれません。何かおかしい場合は、新しいバージョンのMODで直る可能性があります。
@@ -915,18 +963,14 @@ orders.action.call=呼び出し
 orders.chase_range.line=行動範囲の外へどこまで敵を追い、引き返すか
 orders.combat=戦闘
 
-orders.combat.aggressive=攻撃型
 orders.combat.aggressive.help=敵を見つけるとすべて攻撃します。
-orders.combat.defensive=防御型
 orders.combat.defensive.help=攻撃されると反撃し、追いかけません。\nフォロー中: あなたと敵対している相手を攻撃します。
-orders.combat.guard=警備型
 orders.combat.guard.help=偵察者と襲撃者を見つけると攻撃し、夜も眠りません。\nフォロー中: 攻撃型と同じ。
 orders.combat.name.aggressor=攻撃型
 orders.combat.name.defender=防御型
 orders.combat.name.guarder=警備型
 orders.combat.name.other=役割 {0}
 orders.combat.name.survivor=生存型
-orders.combat.survival=生存型
 orders.combat.survival.help=戦闘しません。ダメージを受けません。
 
 orders.chase_range=追尾範囲
@@ -937,27 +981,50 @@ orders.following=同行
 
 orders.following.no=いいえ
 orders.following.yes=はい
+orders.job.cleaning.help=周囲10m以内の死体を片付けます。人間の死体と落ちた体の部位は一番近いゴミ箱へ、持ち物は収穫箱へ入れます。動物は解体して収穫箱へ入れます。気絶している者には手を出しません。
+orders.job.cleaning.note=服はリサイクル機があればそこへ入れます。ゴミ箱は正午と真夜中に空になります。フォロー中は行いません。
+orders.job.fishing.help=魚を釣り、釣り池に蓄えます。
+orders.job.name.cleaning=掃除
+orders.job.short.cleaning=死体をゴミ箱へ
+orders.job.short.excavate=土を発掘場へ
+orders.job.short.farm=プランターの世話、収穫物は箱へ
+orders.job.short.fishing=魚を釣り池へ
+orders.job.short.food=食料を食料箱へ
+orders.job.short.harvest=枝、葉、繊維を収穫箱へ
+orders.job.short.livestock=豚、ミルク、羊毛、羽根
+orders.job.short.log=木材を伐採場へ
+orders.job.short.mine=石を採掘場へ
+orders.job.short.none=仕事なし、性欲の回復が早い
+orders.job.short.repair=壊れた建物を直す
+orders.job.short.train=サンドバッグで練習、経験を得る
+orders.need.dig_site=発掘場
+orders.need.far={0}先、範囲外
+orders.need.fishing_pond=釣り池
+orders.need.food_box=食料箱
+orders.need.harvest_box=収穫箱
+orders.need.here=範囲内に{0}
+orders.need.here_map=このマップに{0}
+orders.need.lumber_yard=伐採場
+orders.need.milker=搾乳機
+orders.need.none=範囲内になし
+orders.need.none_map=このマップになし
+orders.need.optional=任意
+orders.need.pig_farm=養豚場か飼育場
+orders.need.planters=プランター
+orders.need.quarry=採掘場
+orders.need.sandbag=サンドバッグ
+orders.need.trash_can=ゴミ箱
 
 orders.set_place.line=地面をクリックして移動
 orders.territory.line=待機位置の周りをどこまで歩き回るか
 orders.warp_to_place=待機位置へ
 orders.job=仕事
 
-orders.job.breeding=飼育
-orders.job.breeding.help=近くの飼育設備の世話をします。
-orders.job.breeding.needs=養豚場か飼育場、収穫箱、搾乳機
-orders.job.digging=発掘
+orders.job.breeding.help=近くの動物の世話をします。養豚場では豚を繁殖させ、飼育場の牛・羊・鳥はミルク、羊毛、羽根を収穫箱に出し、搾乳機にいる者には食事と水を与えます。
 orders.job.digging.help=土を掘り、発掘場に蓄えます。
-orders.job.digging.needs=発掘場
-orders.job.farming=農作
 orders.job.farming.help=近くのプランターの世話をして、収穫物を収穫箱に入れます。
-orders.job.farming.needs=プランターと収穫箱
-orders.job.food=食料
 orders.job.food.help=食料を集め、食料箱に蓄えます。
-orders.job.food.needs=食料箱
-orders.job.gathering=採集
-orders.job.gathering.help=枝、葉、繊維などを集めて収穫箱に入れます。
-orders.job.gathering.needs=収穫箱
+orders.job.gathering.help=枝、葉、繊維などを集めて収穫箱に入れ、周囲10m以内に生えているものや落ちているものを拾います。
 orders.job.name.excavate=発掘
 orders.job.name.farm=農作
 orders.job.name.fishing=釣り
@@ -970,20 +1037,11 @@ orders.job.name.none=なし
 orders.job.name.other=仕事 {0}
 orders.job.name.repair=修理
 orders.job.name.train=訓練
-orders.job.needs=必要
-orders.job.none=なし
 orders.job.none.help=働きません。性欲の回復が早くなります。
-orders.job.repair=修理
 orders.job.repair.help=ダメージを受けた建物を、待機位置に近いものから修理します。
-orders.job.stone=採掘
 orders.job.stone.help=石を採掘し、採掘場に蓄えます。
-orders.job.stone.needs=採掘場
-orders.job.training=訓練
 orders.job.training.help=サンドバッグで訓練し、経験値を得ます。
-orders.job.training.needs=サンドバッグ
-orders.job.wood=伐採
 orders.job.wood.help=木を伐採し、伐採場に蓄えます。
-orders.job.wood.needs=伐採場
 
 orders.option.house=家の入出
 orders.option.love=恋愛を許可
@@ -1204,6 +1262,18 @@ recipe.status.crafted={1}を{0}個作成
 recipe.status.need_more={1}があと{0}必要
 recipe.status.requires={0}が必要 — 範囲外
 recipe.status.unavailable=このメニューでは作れません
+
+recycle.card.into=リサイクル後
+recycle.card.skip=リサイクル不可
+
+recycle.nothing=何もリサイクルされませんでした：2つ以上の素材で作られた服と武器のみ、素材がスロットに収まる場合に限り処理します。
+
+recycle.skip.kind=リサイクルできるのは服と武器のみ
+recycle.skip.materials=2つ以上の素材で作られていない
+
+recycle.tip=服と武器を素材に分解し、収まる分だけ自身のスロットに入れます。
+
+recycle.tip.clock=深夜0時と正午にも自動で動きます。
 
 relations.head=関係
 relations.history=経歴
@@ -1565,7 +1635,9 @@ talk.nothing=話すことがない
 
 target.tab.nothing=ここにはターゲットできるものがない
 
+tip.does=すること
 tip.fix=対策
+tip.needs=必要
 
 unit.act=操作
 
@@ -1589,6 +1661,8 @@ unit.caption.inventory=インベントリ
 
 unit.closer_by=あと{0}m近づく
 unit.details=詳細
+unit.door.assembly=組立
+
 unit.manage=管理
 unit.manage.remove_mode=左Ctrlを押しながら撤去をクリック：撤去モード。クリックしたものを距離に関係なく撤去します。右クリックで終了。
 unit.manage.tip=移動または撤去
@@ -1658,7 +1732,7 @@ update.cancel=キャンセル
 update.cancel_pending=アップデートを取り消す
 update.check=アップデートを確認
 update.check_found=アップデートを確認: {0}が利用可能
-update.checking=GitHubに最新リリースを問い合わせています…
+update.checking_list=GitHubにリリースを問い合わせています…
 update.checking_title=アップデートを確認中
 update.close=閉じる
 update.current=Island UI と Island Ex に、今より新しいリリースはありません。
@@ -1683,9 +1757,17 @@ update.fail_version=zip内のMODのバージョンが、リリースの表記と
 update.fail_zip=リリースのzipにMODのフォルダー外の項目が含まれていたため、すべて拒否しました（{0}）。
 update.fail_zip_bad=リリースのzipを読み取れませんでした。
 update.failed_title=アップデートが中断されました
+update.fits=今のバージョン{0}が、このバージョンのゲーム用に作られたものです。
+update.fits_title=これ以上合うバージョンはありません
 update.go_back={0}に戻す
+update.install=インストール（{0}）
 update.keep_version=このバージョンのままにする
 update.keeps=他のMODと設定はそのままです。現在のバージョンは保管されるので、元に戻せます。
+update.untested=お使いのゲームバージョンではまだ未検証です。読み込めない場合は前のバージョンに戻ります。
+update.newer_game=バージョン{0}には新しいバージョンのゲームが必要です。今のものが、このゲームに合う最新版です。
+update.newer_game_title=このゲームに合う新しいバージョンはありません
+update.none_fits=Island UI のどのリリースも、新しいバージョンのゲームが必要です。
+update.none_fits_title=このゲームに合うバージョンはありません
 update.not_now=今はしない
 update.note_back=次回の起動で{0}に戻る
 update.note_pending=次回の起動で{0}に更新
@@ -1700,12 +1782,15 @@ update.notice_not_loaded=新しいバージョンの読み込みが完了しな�
 update.notice_swap_failed=ファイルを置き換えられなかったため、前のバージョンに戻しました。
 update.notice_title=アップデートは完了しませんでした
 update.notice_went_back=元に戻したもの: {0}。
+update.offer_fits_title=バージョン{0}がこのゲームに合います
 update.offer_title=バージョン{0}が利用できます
 update.option_failed=Windowsがゲームフォルダーへの書き込みを拒否したため、「起動時に確認」は元のままです。
 update.option_title=保存されませんでした
 update.ready=バージョン{0}は検証済みで、待機中です。次回のゲーム起動時に切り替わります。それまでは何も変わらず、MODのアイコンに保留中の変更が表示されます。
 update.ready_cancel=アイコンのメニューからまだ取り消せます。
 update.ready_title=準備完了: ゲームを再起動すると完了します
+update.repair=このゲームに合うバージョンを探す
+update.repair_title=このゲームに合うバージョンを探しています
 update.replaces=アップデートで置き換えるもの:
 update.replaces_mod={3}の{0} {1}を{2}へ
 update.replaces_stray=さらに余分なコピー{0}をpluginsの外へ移動

@@ -74,7 +74,8 @@ namespace IslandUI
             // A bench's or a crafter's name finds everything it makes
             // ("iron workbench" lists every item crafted at that workbench).
             HashSet<int> benches = BenchesNamed(mn, id, baseRecipes);
-            bool bySource = Settings.GroupRecipesBy.Value != Settings.RecipeGrouping.ItemType;
+            bool bySource = Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.SourceBench
+                || Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.None;
             var filtered = new List<CraftInfo>();
             for (int i = 0; i < baseRecipes.Length; i++)
             {

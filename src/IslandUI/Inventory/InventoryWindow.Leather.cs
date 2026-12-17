@@ -68,7 +68,8 @@ namespace IslandUI
         private static bool IsLeather(int group)
         {
             return group == GroupOwn || group == GroupBag
-                || (group == GroupCharacter && _target is InventorySlot && Settings.TheUnit.Value);
+                || (group == GroupCharacter && _target is InventorySlot && Settings.TheUnit.Value
+                    && !Device.Is(_target));   // a device wears its own panel (Device.cs)
         }
 
         // ---------- the frame ----------
@@ -450,6 +451,11 @@ namespace IslandUI
             bool on = rim != null;
             if (on)
             {
+                // a device's cell lights in its own cyan (Device.cs)
+                if (cell.Device)
+                {
+                    rim = rim == "kit_inv_rim_sel" ? "kit_cap_rim_sel" : "kit_cap_rim_hot";
+                }
                 Sprite face = Theme.Kit(rim, 8);
                 if (cell.Rim.sprite != face)
                 {

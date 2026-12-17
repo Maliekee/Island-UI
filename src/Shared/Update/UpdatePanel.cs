@@ -158,11 +158,12 @@ namespace Shared
             switch (step)
             {
                 case UpdateFlow.Step.Checking:
-                    Say(Loc.Get("update.checking_title", "Checking for updates"), Loc.Get("update.checking", "Asking GitHub for the latest release…"), false);
+                    Say(_flow.Repair ? Loc.Get("update.repair_title", "Finding a version for this game") : Loc.Get("update.checking_title", "Checking for updates"),
+                        Loc.Get("update.checking_list", "Asking GitHub for the releases…"), false);
                     Button(Loc.Get("update.cancel", "Cancel"), false, Abort);
                     break;
                 case UpdateFlow.Step.UpToDate:
-                    Say(Loc.Get("update.current_title", "You are up to date"), Loc.Get("update.current", "No newer release of Island UI or Island Ex than what you have."), false);
+                    ShowNothing();
                     Button(Loc.Get("update.close", "Close"), true, Close);
                     break;
                 case UpdateFlow.Step.Offer:
@@ -186,12 +187,40 @@ namespace Shared
             }
         }
 
+        // nothing to offer, and why: plainly, as the choice found it (ReleaseChoice)
+        private void ShowNothing()
+        {
+            switch (_flow.Outcome)
+            {
+                case ReleaseChoice.Outcome.NeedsNewerGame:
+                    Say(Loc.Get("update.newer_game_title", "Nothing newer for your game"),
+                        Loc.Get("update.newer_game", "Version {0} needs a newer version of the game. What you have is the newest for yours.", _flow.Newest), false);
+                    break;
+                case ReleaseChoice.Outcome.AlreadyFits:
+                    Say(Loc.Get("update.fits_title", "No other version fits better"),
+                        Loc.Get("update.fits", "You have version {0}, the one made for this version of the game.", _flow.Installed), false);
+                    break;
+                case ReleaseChoice.Outcome.NoneFits:
+                    Say(Loc.Get("update.none_fits_title", "No version fits this game"),
+                        Loc.Get("update.none_fits", "Every release of Island UI needs a newer version of the game."), false);
+                    break;
+                default:
+                    Say(Loc.Get("update.current_title", "You are up to date"), Loc.Get("update.current", "No newer release of Island UI or Island Ex than what you have."), false);
+                    break;
+            }
+        }
+
         // the new version, its notes, and exactly what is going to be replaced, before anything
-        // is downloaded
+        // is downloaded. A repair may offer an older version: the same steps, its own words.
         private void ShowOffer()
         {
-            _title.text = Loc.Get("update.offer_title", "Version {0} is available", _flow.Tag.TrimStart('v'));
+            _title.text = _flow.Repair ? Loc.Get("update.offer_fits_title", "Version {0} fits this game", _flow.Tag.TrimStart('v'))
+                : Loc.Get("update.offer_title", "Version {0} is available", _flow.Tag.TrimStart('v'));
             Notes(_body, UpdateRules.Notes(_flow.Body, 9000));
+            if (_flow.Untested)
+            {
+                AddText(_body, Loc.Get("update.untested", "Not yet tested on your game version. If it does not load, the previous version is put back."), 18, Tan);
+            }
 
             AddText(_body, Loc.Get("update.replaces", "Update replaces:"), 18, Tan);
             foreach (UpdateFlow.Part part in _flow.Parts)
@@ -205,7 +234,8 @@ namespace Shared
             }
             AddText(_body, Loc.Get("update.keeps", "Your other mods and your settings stay as they are. The current version is kept, so you can go back."), 18, Cream);
 
-            Button(Loc.Get("update.update", "Update ({0})", UpdateRules.Size(_flow.Total)), true, () => _flow.Download());
+            Button(_flow.Downgrade ? Loc.Get("update.install", "Install ({0})", UpdateRules.Size(_flow.Total))
+                : Loc.Get("update.update", "Update ({0})", UpdateRules.Size(_flow.Total)), true, () => _flow.Download());
             Button(Loc.Get("update.not_now", "Not now"), false, Close);
         }
 

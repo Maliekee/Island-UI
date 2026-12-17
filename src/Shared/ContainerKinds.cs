@@ -124,6 +124,11 @@ namespace Shared
                 // and the surgery bed share the type and stay props
                 case InventorySlot.Type.Edit:
                     return IsCloset(container) ? Engine.Inert : Engine.Prop;
+                // the recycling machine: its slots are a bag, but it is a MACHINE,
+                // so it stays a prop - no sweep, no All in from the vicinity, no
+                // vicinity row; it is filled by hand from its own window
+                case InventorySlot.Type.Recycle:
+                    return Engine.Prop;
             }
             return Engine.Prop;
         }

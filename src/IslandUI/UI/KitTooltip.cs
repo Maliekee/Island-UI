@@ -24,6 +24,12 @@ namespace IslandUI.UI
     //   anything else     a sentence, wrapped
     // The tip is as wide as it needs, up to MaxWidth.
     //
+    // A RICH TIP IS A TipCard: a title with the thing's icon and
+    // kind, small-caps sections of one paragraph or rows, a quieter note. The
+    // blocks are fixed and drawn here alone (ShowCard), so every rich tip in
+    // Island UI looks alike; the caller says what, never how. A card is as wide
+    // as CardWidth, so its paragraphs wrap the same wherever it shows.
+    //
     // Driven by the owner: Tick(text) every frame with the text for whatever the
     // pointer rests on, or null. It appears after a short rest, follows the
     // pointer while the text stays the same, and vanishes the frame the text
@@ -68,6 +74,7 @@ namespace IslandUI.UI
         private KitTooltip(RectTransform root, SettingsArt settingsArt)
         {
             _root = root;
+            _art = settingsArt;
             var go = Owned.New("KitTooltip");
             go.transform.SetParent(root, false);
             _rect = (RectTransform)go.transform;
@@ -109,6 +116,19 @@ namespace IslandUI.UI
         // factors) is redrawn in place, not hidden for a frame and rested again
         public void Tick(string text, Camera cam, bool live = false)
         {
+            TickAt(text, cam, live, null, null);
+        }
+
+        // BESIDE A ROW rather than at the pointer (a dropdown's open list): the
+        // tip's left edge just right of `beside` (left of it when the screen
+        // ends), its top level with `level`'s top (or beside's)
+        public void TickBeside(string text, Camera cam, RectTransform beside, RectTransform level = null)
+        {
+            TickAt(text, cam, false, beside, level != null ? level : beside);
+        }
+
+        private void TickAt(string text, Camera cam, bool live, RectTransform beside, RectTransform level)
+        {
             if (string.IsNullOrEmpty(text))
             {
                 _pending = null;
@@ -137,7 +157,57 @@ namespace IslandUI.UI
             {
                 Show(text);
             }
-            Follow(cam);
+            if (beside != null)
+            {
+                PlaceBeside(beside, level);
+            }
+            else
+            {
+                Follow(cam);
+            }
+        }
+
+        // For the harness: a tip laid out on a detached root under no canvas -
+        // never drawn - and where its texts went, in canvas units, then thrown away
+        internal static string Measure(string text)
+        {
+            // active, so its texts wake, but under no canvas, so nothing draws
+            var host = Owned.New("TipMeasure");
+            try
+            {
+                var tip = new KitTooltip((RectTransform)host.transform, null);
+                tip.Show(text);
+                Vector2 size = tip._rect.sizeDelta;
+                var sb = new System.Text.StringBuilder();
+                sb.Append(size.x.ToString("0.#")).Append(" x ").Append(size.y.ToString("0.#"));
+                foreach (var t in host.GetComponentsInChildren<TextMeshProUGUI>(true))
+                {
+                    if (t.gameObject.activeSelf && t.transform.parent != null && t.transform.parent.gameObject.activeSelf)
+                    {
+                        var r = (RectTransform)t.transform;
+                        sb.Append("; ").Append(t.text.Length > 12 ? t.text.Substring(0, 12) : t.text).Append(" @")
+                            .Append((-r.anchoredPosition.y).ToString("0.#")).Append(" h").Append(r.sizeDelta.y.ToString("0.#"))
+                            .Append(" w").Append(r.sizeDelta.x.ToString("0.#"));
+                    }
+                }
+                return sb.ToString();
+            }
+            finally
+            {
+                Object.Destroy(host);
+            }
+        }
+
+        // Its own objects go with it: a control that owned its tip and is torn
+        // down (a dropdown rebuilt) takes the tip along
+        public void Dispose()
+        {
+            _showing = null;
+            _pending = null;
+            if (_rect != null)
+            {
+                Object.Destroy(_rect.gameObject);
+            }
         }
 
         // A tip on a scene's canvas goes with the scene (a save loaded): its owner
@@ -159,6 +229,12 @@ namespace IslandUI.UI
         private void Show(string text)
         {
             _showing = text;
+            if (TipCard.IsCard(text))
+            {
+                ShowCard(text);
+                return;
+            }
+            if (_card != null && _card.gameObject.activeSelf) { _card.gameObject.SetActive(false); }
             // icons inside the text (InlineIcons): the sheet is built on first use
             if (text.IndexOf("<sprite", System.StringComparison.Ordinal) >= 0)
             {
@@ -206,6 +282,292 @@ namespace IslandUI.UI
             _rect.gameObject.SetActive(true);
             _rect.SetAsLastSibling();
             Raise();
+        }
+
+        // ---- the card (TipCard) ----
+        //
+        // Every measure and colour of a rich tip is here and nowhere else.
+        // Canvas units (800x450); B of job-tips.png at 1440p, divided by 3.2.
+        private const float CardWidth = 140f;
+        private const float CardTitleSize = 10f;
+        private const float CardKindSize = 4.8f;
+        private const float CardHeadSize = 5f;
+        private const float CardTextSize = 7f;
+        private const float CardRowSize = 7.3f;
+        private const float CardValueSize = 6.3f;
+        private const float CardNoteSize = 6.3f;
+        private const float CardIcon = 14f;      // the title's glyph
+        private const float CardRowIcon = 7f;
+        private const float CardBox = 6.6f;      // a row's square box (B's 22px)...
+        private const float CardMark = 4.8f;     // ...and the tick or cross in it (16px)
+        private const float CardRowH = 9f;
+        private const float CardSectionGap = 4f;
+        private const float CardCaps = 12f;      // letter spacing of the small capitals
+        private static readonly Color CardSoft = Theme.DossierLabel;    // kind, headings, values, the note
+        private static readonly Color CardGrey = Theme.DossierSoft;     // an optional row
+        private static readonly Color CardRed = Theme.DossierRed;       // a missing row
+
+        private RectTransform _card;
+        private readonly System.Collections.Generic.List<TipCard.Block> _blocks =
+            new System.Collections.Generic.List<TipCard.Block>();
+        private readonly System.Collections.Generic.List<TextMeshProUGUI> _cardTexts =
+            new System.Collections.Generic.List<TextMeshProUGUI>();
+        private readonly System.Collections.Generic.List<TextMeshProUGUI> _cardBold =
+            new System.Collections.Generic.List<TextMeshProUGUI>();
+        private readonly System.Collections.Generic.List<Image> _cardImages =
+            new System.Collections.Generic.List<Image>();
+        private int _usedTexts, _usedBold, _usedImages;
+        private SettingsArt _art;
+
+        private void ShowCard(string text)
+        {
+            TipCard.Read(text, _blocks);
+            if (_title.gameObject.activeSelf) { _title.gameObject.SetActive(false); }
+            if (_rule.gameObject.activeSelf) { _rule.gameObject.SetActive(false); }
+            if (_text.gameObject.activeSelf) { _text.gameObject.SetActive(false); }
+            if (_card == null)
+            {
+                var go = Owned.New("Card");
+                go.transform.SetParent(_rect, false);
+                _card = (RectTransform)go.transform;
+                Stretch(_card);
+            }
+            if (!_card.gameObject.activeSelf) { _card.gameObject.SetActive(true); }
+            _card.SetAsLastSibling();
+            // ACTIVE BEFORE ITS TEXTS ARE MADE: a TMP text born under an inactive
+            // parent has not woken, and measures a line at a unit tall
+            _rect.gameObject.SetActive(true);
+            _usedTexts = _usedBold = _usedImages = 0;
+
+            float w = CardWidth - 2f * PadX;
+            float y = PadY;
+            for (int i = 0; i < _blocks.Count; i++)
+            {
+                TipCard.Block b = _blocks[i];
+                // the title's hairline is its own gap: a section under it starts at once
+                bool first = i == 0 || _blocks[i - 1].Kind == TipCard.KindTitle;
+                switch (b.Kind)
+                {
+                    case TipCard.KindTitle:
+                        y = CardTitle(b, w, y);
+                        break;
+                    case TipCard.KindHead:
+                        y += first ? 0f : CardSectionGap;
+                        TextMeshProUGUI head = CardText(false, CardHeadSize, CardSoft, true);
+                        y = Put(head, b.Text, PadX, y, w) + 1f;
+                        break;
+                    case TipCard.KindParagraph:
+                        if (!first && _blocks[i - 1].Kind != TipCard.KindHead) { y += CardSectionGap * 0.5f; }
+                        y = Put(CardText(false, CardTextSize, Theme.KitInk, false), b.Text, PadX, y, w);
+                        break;
+                    case TipCard.KindRow:
+                        y = CardRow(i, w, y);
+                        break;
+                    case TipCard.KindNote:
+                        y += CardSectionGap * 0.6f;
+                        Image rule = CardImage(null, Theme.DossierRule);
+                        Theme.Place(rule, PadX, y, w, 0.5f);
+                        y += 2f;
+                        y = Put(CardText(false, CardNoteSize, CardSoft, false), b.Text, PadX, y, w);
+                        break;
+                }
+            }
+            for (int i = _usedTexts; i < _cardTexts.Count; i++) { Off(_cardTexts[i]); }
+            for (int i = _usedBold; i < _cardBold.Count; i++) { Off(_cardBold[i]); }
+            for (int i = _usedImages; i < _cardImages.Count; i++) { Off(_cardImages[i]); }
+            _rect.sizeDelta = new Vector2(w + 2f * PadX, y + PadY);
+            _rect.gameObject.SetActive(true);
+            _rect.SetAsLastSibling();
+            Raise();
+        }
+
+        // the icon large at the left, the name beside it, the kind word under
+        // the name; a hairline under the whole head
+        private float CardTitle(TipCard.Block b, float w, float y)
+        {
+            float x = PadX;
+            float top = y;
+            if (b.Icon != null)
+            {
+                Image icon = CardImage(b.Icon, Color.white);
+                Theme.Place(icon, x, y, CardIcon, CardIcon);
+                x += CardIcon + 3f;
+            }
+            float tw = w - (x - PadX);
+            TextMeshProUGUI name = CardText(true, CardTitleSize, Theme.KitInk, false);
+            y = Put(name, b.Text, x, y, tw);
+            if (!string.IsNullOrEmpty(b.Value))
+            {
+                y = Put(CardText(false, CardKindSize, CardSoft, true), b.Value, x, y - 0.5f, tw);
+            }
+            y = Mathf.Max(y, b.Icon != null ? top + CardIcon : y) + 1.5f;
+            Image rule = CardImage(null, Theme.DossierSoft);
+            Theme.Place(rule, PadX, y, w, 0.5f);
+            return y + 3f;
+        }
+
+        // a row: [mark] [icon] text ........ value; the mark and icon columns are
+        // there for every row of a section once one row has one, so the texts align
+        private float CardRow(int at, float w, float y)
+        {
+            TipCard.Block b = _blocks[at];
+            bool marks = false, icons = false;
+            int s = at;
+            while (s > 0 && _blocks[s - 1].Kind == TipCard.KindRow) { s--; }
+            for (int i = s; i < _blocks.Count && _blocks[i].Kind == TipCard.KindRow; i++)
+            {
+                marks |= _blocks[i].State != TipState.None;
+                icons |= _blocks[i].Icon != null;
+            }
+            Color ink = b.State == TipState.Missing ? CardRed : b.State == TipState.Optional ? CardGrey : Theme.KitInk;
+            float x = PadX;
+            if (marks)
+            {
+                // the form's square box (job-tips.png B): ticked when it is
+                // there, crossed in red when it is missing, empty and soft when
+                // it is optional
+                if (b.State != TipState.None)
+                {
+                    float top = y + (CardRowH - CardBox) * 0.5f;
+                    Color boxInk = b.State == TipState.Missing ? CardRed : b.State == TipState.Optional ? CardGrey : Theme.KitInk;
+                    Image box = CardImage(Theme.Kit("kit_dossier_box", 0), boxInk);
+                    Theme.Place(box, x, top, CardBox, CardBox);
+                    if (b.State != TipState.Optional)
+                    {
+                        Image mark = CardImage(Theme.Kit(b.State == TipState.Fits ? "kit_check" : "kit_cross", 0), boxInk);
+                        float inset = (CardBox - CardMark) * 0.5f;
+                        Theme.Place(mark, x + inset, top + inset, CardMark, CardMark);
+                    }
+                }
+                x += CardBox + 2.5f;
+            }
+            if (icons)
+            {
+                if (b.Icon != null)
+                {
+                    Image icon = CardImage(b.Icon, b.State == TipState.Optional ? new Color(1f, 1f, 1f, 0.5f) : Color.white);
+                    Theme.Place(icon, x, y + (CardRowH - CardRowIcon) * 0.5f, CardRowIcon, CardRowIcon);
+                }
+                x += CardRowIcon + 2.5f;
+            }
+            float valueW = 0f;
+            if (!string.IsNullOrEmpty(b.Value))
+            {
+                TextMeshProUGUI value = CardText(false, CardValueSize,
+                    b.State == TipState.Missing ? CardRed : CardSoft, false);
+                value.alignment = TextAlignmentOptions.MidlineRight;
+                value.enableWordWrapping = false;
+                Vector2 want = value.GetPreferredValues(b.Value, 10000f, 10000f);
+                valueW = Mathf.Min(w * 0.5f, want.x + 1f);
+                value.text = b.Value;
+                // never shorter than its line: Ellipsis drops a line taller than its box
+                Theme.Place(value, PadX + w - valueW, y, valueW, Mathf.Max(CardRowH, want.y + 0.5f));
+                valueW += 3f;
+            }
+            // what is there or missing in the type of the form's filled fields;
+            // an optional one stays plain
+            TextMeshProUGUI text = CardText(b.State == TipState.Fits || b.State == TipState.Missing,
+                CardRowSize, ink, false);
+            text.alignment = TextAlignmentOptions.MidlineLeft;
+            float tw = PadX + w - valueW - x;
+            float h = Mathf.Max(CardRowH, text.GetPreferredValues(b.Text, tw, 10000f).y);
+            text.text = b.Text;
+            Theme.Place(text, x, y, tw, h);
+            return y + h;
+        }
+
+        // the text placed at (x, y), wrapped to w; returns the y under it
+        private static float Put(TextMeshProUGUI text, string value, float x, float y, float w)
+        {
+            text.text = value;
+            float h = text.GetPreferredValues(value, w, 10000f).y;
+            Theme.Place(text, x, y, w, h);
+            return y + h;
+        }
+
+        // A text of the card's, reset to the role asked for. Rich text is off:
+        // what a caller wrote prints as written.
+        private TextMeshProUGUI CardText(bool bold, float size, Color color, bool caps)
+        {
+            var pool = bold ? _cardBold : _cardTexts;
+            int at = bold ? _usedBold++ : _usedTexts++;
+            TextMeshProUGUI t;
+            if (at < pool.Count)
+            {
+                t = pool[at];
+            }
+            else
+            {
+                t = Theme.MakeKitText(_card, bold ? "Bold" : "Text", size, color, TextAlignmentOptions.TopLeft, bold);
+                if (_art != null) { _art.Type(t, bold); }
+                Wrap(t);
+                pool.Add(t);
+            }
+            if (!t.gameObject.activeSelf) { t.gameObject.SetActive(true); }
+            t.richText = false;
+            t.fontSize = size;
+            t.color = color;
+            t.alignment = TextAlignmentOptions.TopLeft;
+            t.enableWordWrapping = true;
+            FontStyles style = t.fontStyle & ~(FontStyles.UpperCase | FontStyles.SmallCaps);
+            t.fontStyle = caps ? style | FontStyles.UpperCase : style;
+            t.characterSpacing = caps ? CardCaps : 0f;
+            return t;
+        }
+
+        private Image CardImage(Sprite sprite, Color color)
+        {
+            Image image;
+            if (_usedImages < _cardImages.Count)
+            {
+                image = _cardImages[_usedImages];
+            }
+            else
+            {
+                image = Theme.KitImage(_card, "Image", null, 0, Color.white, stretch: true);
+                _cardImages.Add(image);
+            }
+            _usedImages++;
+            if (!image.gameObject.activeSelf) { image.gameObject.SetActive(true); }
+            image.sprite = sprite;
+            image.type = Image.Type.Simple;
+            image.preserveAspect = sprite != null;
+            image.color = color;
+            return image;
+        }
+
+        private static void Off(Component c)
+        {
+            if (c.gameObject.activeSelf) { c.gameObject.SetActive(false); }
+        }
+
+        // Right of `beside`, its top level with `level`'s; flipped to the left
+        // when the screen ends, and lifted to end on the screen
+        private void PlaceBeside(RectTransform beside, RectTransform level)
+        {
+            Transform parent = _rect.parent;
+            if (parent != null && _rect.GetSiblingIndex() != parent.childCount - 1)
+            {
+                _rect.SetAsLastSibling();
+            }
+            Raise();
+            var corners = new Vector3[4];
+            beside.GetWorldCorners(corners);   // bottom-left, top-left, top-right, bottom-right
+            Rect rr = _root.rect;
+            Vector2 left = (Vector2)_root.InverseTransformPoint(corners[0]) - rr.min;
+            Vector2 right = (Vector2)_root.InverseTransformPoint(corners[2]) - rr.min;
+            level.GetWorldCorners(corners);
+            float top = ((Vector2)_root.InverseTransformPoint(corners[1]) - rr.min).y;
+            Vector2 size = _rect.sizeDelta;
+            const float gap = 2f;
+            float x = right.x + gap;
+            if (x + size.x > rr.width)
+            {
+                x = left.x - gap - size.x;
+            }
+            x = Mathf.Clamp(x, 0f, Mathf.Max(0f, rr.width - size.x));
+            float y = Mathf.Clamp(top + PadY, size.y, rr.height);   // the title's line level with the row's
+            _rect.anchoredPosition = new Vector2(x, y);
         }
 
         // ABOVE EVERY HUD PIECE, not only above its own root's siblings: a tip

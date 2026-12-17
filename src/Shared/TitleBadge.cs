@@ -95,7 +95,7 @@ namespace Shared
         internal static Action AtTitle;
         internal static Action Tick;            // every frame while the badge exists
 
-        private const string MenuName = "IslandBadgeMenu";
+        internal const string MenuName = "IslandBadgeMenu";       // every copy's menu, found by this name
         private const string BlockerName = "IslandBadgeMenuBlocker";
         private const string RefreshMessage = "RefreshBadge";
 

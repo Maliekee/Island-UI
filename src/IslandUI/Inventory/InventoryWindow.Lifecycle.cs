@@ -260,6 +260,7 @@ namespace IslandUI
             Plate plate = pool[used++];
             if (_bindingReach) { _reachPlatesUsed = used; } else { _platesUsed = used; }
             plate.IsViewport = false;
+            plate.FreeCells = false;
             plate.Group = GroupNone;
             plate.IsGroupFrame = false;
             plate.IsTitle = false;
@@ -1220,6 +1221,9 @@ namespace IslandUI
                     if (cells[i].Icon != null)
                     {
                         cells[i].Icon.color = Color.white;
+                        // a dimmed cell (a search's miss, an item the recycler
+                        // leaves) is dimmed again by the next bind
+                        if (cells[i].DrewMark == 2) { cells[i].DrewKey = null; }
                     }
                     if (cells[i].Highlight != null)
                     {

@@ -711,7 +711,7 @@ namespace IslandUI
                     _forceRefresh = true;   // the panel's rows are written on a rebind
                 }
             }
-            DrawPlaceArcs();
+            DrawPlaceArcs(who);
             // the keys only: what the spot means is on the panel. Not over a window.
             PlaceTip(overUi ? null : PlaceKeysTip);
         }
@@ -730,7 +730,7 @@ namespace IslandUI
                 PlaceHitsNow.Clear();
                 _placeReading = ReadPlace(mn, who, at, PlaceHitsNow);
             }
-            DrawPlaceArcs();
+            DrawPlaceArcs(who);
             PlaceTip(null);
         }
 
@@ -743,7 +743,7 @@ namespace IslandUI
         private static readonly List<ArcMark> PlaceArcMarks = new List<ArcMark>();
         private static readonly List<PlaceHit> PlaceStrong = new List<PlaceHit>();
 
-        private static void DrawPlaceArcs()
+        private static void DrawPlaceArcs(CommonStates who)
         {
             Camera cam = Camera.main;
             if (cam == null || (_placeArcs = ArcSetFor(_placeArcs, "Place")) == null)
@@ -789,6 +789,8 @@ namespace IslandUI
                     Name = hit.Who.charaName, Metres = Flat(_placeAt, where),
                 });
             }
+            // and the worker's job's buildings, counted from here (InventoryWindow.JobNeeds)
+            AddPlaceJobMarks(PlaceArcMarks, who, _placeAt, _placeRad);
             _placeArcs.Draw(cam, _placeAt + Vector3.up * 0.3f, PlaceArcMarks, ArcSafe());
         }
 

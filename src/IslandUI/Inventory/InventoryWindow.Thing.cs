@@ -219,6 +219,12 @@ namespace IslandUI
                 {
                     continue;
                 }
+                // a device's act lives in its panel (Device.cs): the capsule's Connect
+                // stands at the figure's base, not on the dock
+                if (KeptActs[i].State == ConnectState && Device.Is(focus))
+                {
+                    continue;
+                }
                 if (ManageState(KeptActs[i].State))
                 {
                     ManageActs.Add(KeptActs[i]);
@@ -248,8 +254,11 @@ namespace IslandUI
                 // nothing on the row before the door: the grid is all it is for, a
                 // container's door - a bench (Craft), a wreck (Repair) are not
                 bool onlyGrid = !_unitRow.Any;
-                _unitRow.Set(ActRow.Sockets - 1, BagDoor(Shared.Loc.Get("inv.act.inventory", "Inventory"), !live,
-                    container: onlyGrid, thing: true));
+                // a device's door opens its panel, and says so
+                string door = Device.Is(focus) ? Shared.Loc.Get("unit.door.assembly", "Assembly")
+                    : Shared.Loc.Get("inv.act.inventory", "Inventory");
+                _unitRow.Set(ActRow.Sockets - 1, BagDoor(door, !live, container: onlyGrid, thing: true,
+                    look: Device.Is(focus) ? "assembly" : null));
             }
             LayoutUnit();
             // a stranger's thing with nothing to do has no dock; a thing whose row is
@@ -279,6 +288,7 @@ namespace IslandUI
                 case InventorySlot.Type.Water: Predict(12, 3); break;
                 case InventorySlot.Type.FoodStorage: Predict(13, 4); break;
                 case InventorySlot.Type.FleshCollector: Predict(24, 11); break;
+                case InventorySlot.Type.Recycle: Predict(Recycler.ActText, Recycler.ActState); break;
                 case InventorySlot.Type.FactoryBreed: Predict(15, 7); break;
                 case InventorySlot.Type.Bath: Predict(0, 12); break;
                 case InventorySlot.Type.Block: Predict(0, 17); break;
@@ -420,6 +430,8 @@ namespace IslandUI
                 case 9: return "sleep_night";
                 case 10: case 12: case 17: case 20: case 21: case 22: case 24: case 26: case 30:
                     return "use";
+                // the recycling machine's Recycle: its own glyph
+                case Recycler.ActState: return "recycle";
                 case 1: case 2:
                     InventorySlot store = prop != null ? prop.GetComponent<InventorySlot>() : null;
                     switch (store != null ? store.type : InventorySlot.Type.None)

@@ -50,6 +50,7 @@ namespace IslandUI
             Shared.Loc.Get("orders.job.name.train", "Train"),
             Shared.Loc.Get("orders.job.name.fishing", "Fishing"),
             Shared.Loc.Get("orders.job.name.repair", "Repair"),
+            Shared.Loc.Get("orders.job.name.cleaning", "Cleaning"),
         };
 
         private static string[] OptionFallback => new[]
@@ -164,55 +165,184 @@ namespace IslandUI
             return string.IsNullOrEmpty(label) ? null : label.Trim();
         }
 
-        // what the chosen stance and job do, in vanilla's own words - the
-        // status panel's order and work tips (TextManager.orderTips / workTips,
-        // shown by UIManager.OrderInfo / WorkInfo), which ship only in Japanese,
-        // translated. By NPCMove.OrderType and NPCMove.WorkType; Fishing has no
-        // entry in vanilla's list.
-        // read at use, not held: a language switch must reach them
-        private static string[] CombatTips => new[]
+        // WHAT EACH STANCE AND JOB DOES, as rich tips (TipCard, job-tips.png B):
+        // vanilla's own status-panel tips (TextManager.orderTips / workTips, shown
+        // by UIManager.OrderInfo / WorkInfo), which ship only in Japanese,
+        // translated and checked against the work code (art/ref/job-tips/texts.md).
+        // THE TITLE IS THE ROW'S OWN WORD, as the game labels the button: hovering
+        // "Log" must not read "Wood". By position in the lists, like the labels.
+        // Read at use, not held: a language switch must reach them.
+        private static string[] CombatTips
         {
-            OrderTip(Shared.Loc.Get("orders.combat.aggressive", "Aggressive"), null,
-                Shared.Loc.Get("orders.combat.aggressive.help", "Attacks every enemy on sight.")),
-            OrderTip(Shared.Loc.Get("orders.combat.defensive", "Defensive"), null,
-                Shared.Loc.Get("orders.combat.defensive.help", "Fights back when attacked, and does not chase.\nWhile following: attacks whoever is hostile to you.")),
-            OrderTip(Shared.Loc.Get("orders.combat.survival", "Survival"), null,
-                Shared.Loc.Get("orders.combat.survival.help", "Does not fight. Takes no damage.")),
-            OrderTip(Shared.Loc.Get("orders.combat.guard", "Guard"), null,
-                Shared.Loc.Get("orders.combat.guard.help", "Attacks scouts and raiders on sight, and does not sleep at night.\nWhile following: as Aggressive.")),
-        };
+            get
+            {
+                HarvestOrderLabels();
+                string[] does =
+                {
+                    Shared.Loc.Get("orders.combat.aggressive.help", "Attacks every enemy on sight."),
+                    Shared.Loc.Get("orders.combat.defensive.help", "Fights back when attacked, and does not chase.\nWhile following: attacks whoever is hostile to you."),
+                    Shared.Loc.Get("orders.combat.survival.help", "Does not fight. Takes no damage."),
+                    Shared.Loc.Get("orders.combat.guard.help", "Attacks scouts and raiders on sight, and does not sleep at night.\nWhile following: as Aggressor."),
+                };
+                string kind = Shared.Loc.Get("orders.combat", "Combat");
+                var tips = new string[_combatLabels.Length];
+                for (int i = 0; i < tips.Length && i < does.Length; i++)
+                {
+                    // one line of what it does: no heading for a card of one part
+                    tips[i] = TipCard.Titled(_combatLabels[i], null, kind).Section(null).Paragraph(does[i]);
+                }
+                return tips;
+            }
+        }
 
-        private static string[] WorkTips => new[]
+        // `who`: whose area the Needs rows are ticked against (null: unticked)
+        private static string[] WorkTipsFor(CommonStates who)
         {
-            OrderTip(Shared.Loc.Get("orders.job.none", "No job"), null,
-                Shared.Loc.Get("orders.job.none.help", "Does no work. Libido recovers faster.")),
-            OrderTip(Shared.Loc.Get("orders.job.food", "Food"), Shared.Loc.Get("orders.job.food.needs", "a food box"),
-                Shared.Loc.Get("orders.job.food.help", "Gathers food and stores it in the food box.")),
-            OrderTip(Shared.Loc.Get("orders.job.wood", "Wood"), Shared.Loc.Get("orders.job.wood.needs", "a lumber yard"),
-                Shared.Loc.Get("orders.job.wood.help", "Fells wood and stores it at the lumber yard.")),
-            OrderTip(Shared.Loc.Get("orders.job.stone", "Stone"), Shared.Loc.Get("orders.job.stone.needs", "a quarry"),
-                Shared.Loc.Get("orders.job.stone.help", "Mines stone and stores it at the quarry.")),
-            OrderTip(Shared.Loc.Get("orders.job.gathering", "Gathering"), Shared.Loc.Get("orders.job.gathering.needs", "a harvest box"),
-                Shared.Loc.Get("orders.job.gathering.help", "Gathers branches, leaves, fibre and the like into the harvest box.")),
-            OrderTip(Shared.Loc.Get("orders.job.farming", "Farming"), Shared.Loc.Get("orders.job.farming.needs", "planters and a harvest box"),
-                Shared.Loc.Get("orders.job.farming.help", "Tends the planters nearby and puts the harvest in the harvest box.")),
-            OrderTip(Shared.Loc.Get("orders.job.breeding", "Breeding"), Shared.Loc.Get("orders.job.breeding.needs", "a pig farm or pen, a harvest box, a milker"),
-                Shared.Loc.Get("orders.job.breeding.help", "Looks after the breeding facilities nearby.")),
-            OrderTip(Shared.Loc.Get("orders.job.digging", "Digging"), Shared.Loc.Get("orders.job.digging.needs", "a dig site"),
-                Shared.Loc.Get("orders.job.digging.help", "Digs up soil and stores it at the dig site.")),
-            OrderTip(Shared.Loc.Get("orders.job.training", "Training"), Shared.Loc.Get("orders.job.training.needs", "a sandbag"),
-                Shared.Loc.Get("orders.job.training.help", "Trains on the sandbag and gains experience.")),
-            null,
-            OrderTip(Shared.Loc.Get("orders.job.repair", "Repair"), null,
-                Shared.Loc.Get("orders.job.repair.help", "Repairs damaged buildings, nearest their waiting place first.")),
-        };
+            HarvestOrderLabels();
+            Sprite[] icons = WorkIcons();
+            var tips = new string[_workValues.Length];
+            for (int i = 0; i < tips.Length; i++)
+            {
+                tips[i] = JobCard((NPCMove.WorkType)_workValues[i], _workLabels[i], icons[i], who);
+            }
+            return tips;
+        }
 
-        // a stance or job tip: the name in bold, the "Needs  what" row, what it does
-        private static string OrderTip(string name, string needs, string does)
+        // the open Job list's quiet second line per row (job-tips.png C)
+        private static string[] WorkSubtitles
         {
-            return "<b>" + name + "</b>\n"
-                + (needs != null ? Shared.Loc.Get("orders.job.needs", "Needs") + "  " + needs + "\n" : string.Empty)
-                + does;
+            get
+            {
+                HarvestOrderLabels();
+                var subs = new string[_workValues.Length];
+                for (int i = 0; i < subs.Length; i++)
+                {
+                    subs[i] = JobShort((NPCMove.WorkType)_workValues[i]);
+                }
+                return subs;
+            }
+        }
+
+        // the job's glyph, as the roster row wears it (FriendWorkCheck)
+        private static Sprite[] WorkIcons()
+        {
+            if (_workIcons == null || _workIcons.Length != _workValues.Length)
+            {
+                _workIcons = new Sprite[_workValues.Length];
+                for (int i = 0; i < _workValues.Length; i++)
+                {
+                    var type = (NPCMove.WorkType)_workValues[i];
+                    _workIcons[i] = type != NPCMove.WorkType.None && _mn != null && _mn.uiMN != null
+                        ? Emotion(_mn.uiMN.GetWorkImage(type)) : null;
+                }
+            }
+            return _workIcons;
+        }
+
+        private static string JobShort(NPCMove.WorkType type)
+        {
+            switch (type)
+            {
+                case NPCMove.WorkType.None: return Shared.Loc.Get("orders.job.short.none", "No work, libido recovers faster");
+                case NPCMove.WorkType.Food: return Shared.Loc.Get("orders.job.short.food", "Food into the food box");
+                case NPCMove.WorkType.Wood: return Shared.Loc.Get("orders.job.short.log", "Wood into the lumber yard");
+                case NPCMove.WorkType.Stone: return Shared.Loc.Get("orders.job.short.mine", "Stone into the quarry");
+                case NPCMove.WorkType.Harvest: return Shared.Loc.Get("orders.job.short.harvest", "Branches, leaves, fibre into the harvest box");
+                case NPCMove.WorkType.Planter: return Shared.Loc.Get("orders.job.short.farm", "Tends planters, harvest into the box");
+                case NPCMove.WorkType.Breed: return Shared.Loc.Get("orders.job.short.livestock", "Pigs, milk, wool and feathers");
+                case NPCMove.WorkType.Dig: return Shared.Loc.Get("orders.job.short.excavate", "Soil into the dig site");
+                case NPCMove.WorkType.Training: return Shared.Loc.Get("orders.job.short.train", "Sandbag practice, gains experience");
+                case NPCMove.WorkType.Fishing: return Shared.Loc.Get("orders.job.short.fishing", "Fish into the fishing pond");
+                case NPCMove.WorkType.Repair: return Shared.Loc.Get("orders.job.short.repair", "Fixes damaged buildings");
+                case NPCMove.WorkType.Cleaning: return Shared.Loc.Get("orders.job.short.cleaning", "Bodies into the trash can");
+                default: return null;
+            }
+        }
+
+        // A job's card: its glyph and word, NEEDS (the buildings, one a row,
+        // ticked against `who`'s area: JobNeeds.cs), WHAT IT DOES.
+        private static string JobCard(NPCMove.WorkType type, string label, Sprite icon, CommonStates who)
+        {
+            string does;
+            string note = null;
+            switch (type)
+            {
+                case NPCMove.WorkType.None:
+                    does = Shared.Loc.Get("orders.job.none.help", "Does no work. Libido recovers faster.");
+                    break;
+                case NPCMove.WorkType.Food:
+                    does = Shared.Loc.Get("orders.job.food.help", "Gathers food and stores it in the food box.");
+                    break;
+                case NPCMove.WorkType.Wood:
+                    does = Shared.Loc.Get("orders.job.wood.help", "Fells wood and stores it at the lumber yard.");
+                    break;
+                case NPCMove.WorkType.Stone:
+                    does = Shared.Loc.Get("orders.job.stone.help", "Mines stone and stores it at the quarry.");
+                    break;
+                case NPCMove.WorkType.Harvest:
+                    does = Shared.Loc.Get("orders.job.gathering.help", "Gathers branches, leaves, fibre and the like into the harvest box, and picks up what grows or lies within 10 m.");
+                    break;
+                case NPCMove.WorkType.Planter:
+                    does = Shared.Loc.Get("orders.job.farming.help", "Tends the planters nearby and puts the harvest in the harvest box.");
+                    break;
+                case NPCMove.WorkType.Breed:
+                    does = Shared.Loc.Get("orders.job.breeding.help", "Tends the animals nearby: the pig farm breeds pigs, the pen's cows, sheep and birds give milk, wool and feathers to the harvest box, and whoever is in the milker is fed and watered.");
+                    break;
+                case NPCMove.WorkType.Dig:
+                    does = Shared.Loc.Get("orders.job.digging.help", "Digs up soil and stores it at the dig site.");
+                    break;
+                case NPCMove.WorkType.Training:
+                    does = Shared.Loc.Get("orders.job.training.help", "Trains on the sandbag and gains experience.");
+                    break;
+                case NPCMove.WorkType.Fishing:
+                    does = Shared.Loc.Get("orders.job.fishing.help", "Fishes, and stores the catch at the fishing pond.");
+                    break;
+                case NPCMove.WorkType.Repair:
+                    does = Shared.Loc.Get("orders.job.repair.help", "Repairs damaged buildings, nearest their waiting place first.");
+                    break;
+                case NPCMove.WorkType.Cleaning:
+                    does = Shared.Loc.Get("orders.job.cleaning.help", "Clears away bodies within 10 m. Human bodies and dropped body parts go into the nearest trash can, their belongings into the harvest box. Animals are butchered into the harvest box. Leaves anyone unconscious alone.");
+                    note = Shared.Loc.Get("orders.job.cleaning.note", "Clothes go to a recycling machine, if there is one. The trash cans empty at noon and midnight. Not while following.");
+                    break;
+                default:
+                    return null;
+            }
+            TipCard card = TipCard.Titled(label, icon, Shared.Loc.Get("orders.job", "Job"));
+            NeedRows(card, type, who);
+            return card.Section(Shared.Loc.Get("tip.does", "What it does")).Paragraph(does).Note(note);
+        }
+
+        // an item's name as the game prints it, or null where the game speaks
+        // another language than ours (Forgejo #92) or does not know the key
+        private static string GameItemName(string key)
+        {
+            if (!GameWords.SpeaksOurs || _mn == null || _mn.itemMN == null)
+            {
+                return null;
+            }
+            ItemData item = _mn.itemMN.FindItem(key);
+            string name = item != null ? item.GetItemName() : null;
+            return string.IsNullOrEmpty(name) ? null : name.Trim();
+        }
+
+        // For the harness: every stance and job tip as text, read-only
+        internal static string OrderTipsDump()
+        {
+            var sb = new System.Text.StringBuilder();
+            string[] combat = CombatTips;
+            for (int i = 0; i < combat.Length; i++)
+            {
+                sb.Append(TipCard.Describe(combat[i])).Append("  [").Append(KitTooltip.Measure(combat[i])).Append("]\n");
+            }
+            string[] work = WorkTipsFor(_jobPlate != null ? _jobPlate.Owner : null);
+            string[] subs = WorkSubtitles;
+            for (int i = 0; i < work.Length; i++)
+            {
+                // the card laid out off screen: its size, and how many texts it used
+                sb.Append(TipCard.Describe(work[i])).Append("  // ").Append(subs[i])
+                    .Append("  [").Append(KitTooltip.Measure(work[i])).Append("]\n");
+            }
+            return sb.ToString();
         }
 
         // MAN AND YONA GET ONLY WHAT THE GAME GIVES THEM (GitHub #24). Vanilla
@@ -251,23 +381,15 @@ namespace IslandUI
             string refused = player ? TipRefusedPlayer : null;
             lines.Add(new SheetLine { Label = Shared.Loc.Get("orders.combat", "Combat"), Kind = LineDropdown, Arg = 0,
                 Options = _combatLabels, Index = Mathf.Clamp(combat, 0, _combatLabels.Length - 1), Enabled = !noStance, Refused = noStance,
-                Tip = noStance ? refused : combat >= 0 && combat < CombatTips.Length ? CombatTips[combat] : null });
+                Tip = noStance ? refused : combat >= 0 && combat < _combatLabels.Length ? CombatTips[combat] : null });
             int work = move != null ? System.Array.IndexOf(_workValues, (int)move.workType) : 0;
-            // the job's glyph, as the roster row wears it (FriendWorkCheck)
-            if (_workIcons == null || _workIcons.Length != _workValues.Length)
-            {
-                _workIcons = new Sprite[_workValues.Length];
-                for (int i = 0; i < _workValues.Length; i++)
-                {
-                    var type = (NPCMove.WorkType)_workValues[i];
-                    _workIcons[i] = type != NPCMove.WorkType.None && _mn != null && _mn.uiMN != null
-                        ? Emotion(_mn.uiMN.GetWorkImage(type)) : null;
-                }
-            }
-            int job = move != null ? (int)move.workType : 0;
+            // the open list: each row's one-line summary under its word, and its
+            // card beside it on hover; the closed field's tip is the current job's
+            string[] workTips = noJob ? null : WorkTipsFor(who);
             lines.Add(new SheetLine { Label = Shared.Loc.Get("orders.job", "Job"), Kind = LineDropdown, Arg = 1,
-                Options = _workLabels, Icons = _workIcons, Index = Mathf.Max(0, work), Enabled = !noJob, Refused = noJob,
-                Tip = noJob ? refused : job >= 0 && job < WorkTips.Length ? WorkTips[job] : null });
+                Options = _workLabels, Icons = WorkIcons(), Index = Mathf.Max(0, work), Enabled = !noJob, Refused = noJob,
+                Subtitles = WorkSubtitles, RowTips = workTips,
+                Tip = noJob ? refused : work >= 0 && work < workTips.Length ? workTips[work] : null });
             // THE SPEED LIMIT IS GONE from target NPCs. It was moved here from
             // Status as a standing order, which it is - but it cannot do anything. Vanilla's
             // slider bottoms out at 1.0 and a follower's base speed IS about 1.0,

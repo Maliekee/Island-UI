@@ -120,6 +120,12 @@ namespace IslandUI
             _sourceSlot = null;
             // two carried people share an item key and are not the same card
             string key = slot.common != null ? slot.itemKey + "#" + slot.common.GetInstanceID() : slot.itemKey;
+            // the recycler's row comes and goes with the machine (RenderRecycle)
+            bool recycling = slot.common == null && Recycler.Open() != null;
+            if (recycling)
+            {
+                key += "#recycle";
+            }
             if (key == _externalKey)
             {
                 // the same item in the next cell: it stays, but beside THAT cell
@@ -144,7 +150,7 @@ namespace IslandUI
             }
             else
             {
-                Render(mn, item);
+                Render(mn, item, recycling);
             }
             if (cell != null)
             {
@@ -349,7 +355,7 @@ namespace IslandUI
 
         // ---------- rendering ----------
 
-        private static void Render(ManagersScript mn, ItemData item)
+        private static void Render(ManagersScript mn, ItemData item, bool recycling = false)
         {
             float w = _window.Content.sizeDelta.x;
             _name.text = item.GetItemName();
@@ -361,6 +367,10 @@ namespace IslandUI
             float y = CardFacets.RenderProperties(mn, item, null, _stats, 26f, out int _);
             y = CardFacets.RenderGuide(item, _stats, y);
             y = RenderFavorites(mn, item, y);
+            if (recycling)
+            {
+                y = RenderRecycle(mn, item, y);
+            }
             _stats.HideRest();
             y = CardFacets.RenderDescription(item, _description, w, y);
             Finish(y);
@@ -443,6 +453,22 @@ namespace IslandUI
                 first = false;
             }
             return y;
+        }
+
+        // WHAT THE OPEN RECYCLER DOES WITH IT: while a recycling
+        // machine is open, an item's card says what one of it breaks into, or why
+        // the machine will leave it - the game's rule, read by Recycler. Only the
+        // Inventory's cells ask: the recipe card and the action bar never do.
+        private static float RenderRecycle(ManagersScript mn, ItemData item, float y)
+        {
+            CraftInfo.Required[] recipe = Recycler.RecipeOf(mn, item.name, out bool known);
+            if (!known)
+            {
+                return y;
+            }
+            return recipe != null
+                ? _stats.SetWrapped(y, Shared.Loc.Get("recycle.card.into", "Recycles into"), Recycler.Yield(recipe), Theme.TextCream)
+                : _stats.SetWrapped(y, Shared.Loc.Get("recycle.card.skip", "Not recycled"), Recycler.SkipReason(item), Theme.Negative);
         }
 
         private static string Reading(double value, double max)

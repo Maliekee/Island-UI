@@ -11,7 +11,8 @@ namespace Shared
     // share is the folder on disk, so it does not matter which one the player clicked.
     //
     // A request happens only inside UpdateFlow, and UpdateFlow runs from the window's Check for
-    // updates and Update buttons, and from StartupCheck below when the player turned that on.
+    // updates and Update buttons, from the repair button of the notice that some parts did not
+    // load (RepairLine), and from StartupCheck below when the player turned that on.
     internal static class ModUpdate
     {
         // each copy of this class is its own type, so "I got all the way up" is left in the
@@ -32,6 +33,26 @@ namespace Shared
         private static bool _decided;
         private static UpdateFlow _startupFlow;
 
+        // The game's build as its title screen shows it after "Build_" (the BuildDate text
+        // asset, first character dropped, as vanilla does). What ReleaseChoice fits a release
+        // to. Read on the main thread at Install; empty when the game has none.
+        internal static string GameBuild { get; private set; } = "";
+
+        private static string ReadGameBuild()
+        {
+            try
+            {
+                var asset = UnityEngine.Resources.Load<UnityEngine.TextAsset>("BuildDate");
+                string text = asset != null ? asset.text : "";
+                return string.IsNullOrEmpty(text) ? "" : (text.Length > 1 ? text.Substring(1) : text).Trim();
+            }
+            catch (Exception e)
+            {
+                UnityEngine.Debug.LogWarning("Island update: could not read the game's build: " + e.Message);
+                return "";
+            }
+        }
+
         // first thing in Awake, with the badge
         internal static void Install(Assembly assembly, string name, string version)
         {
@@ -39,6 +60,7 @@ namespace Shared
             _name = name;
             _version = version;
             _disk = new UpdateDisk(Paths.GameRootPath);
+            GameBuild = ReadGameBuild();
             TitleBadge.Extras = Items;
             TitleBadge.Note = Note;
             TitleBadge.AtTitle = AtTitle;
@@ -106,6 +128,19 @@ namespace Shared
             return new TitleBadge.Item(check, OpenCheck);
         }
 
+        // The repair, for the notice that some parts did not load: a press asks for the release
+        // list and offers the release made for this game's build, newer or older than what is
+        // installed. Null while an update is staged or a way back chosen. A menu line like
+        // CheckLine, so its press is the press network-callers.ps1 holds the request to.
+        internal static TitleBadge.Item RepairLine()
+        {
+            if (_disk == null || _disk.Phase.Length != 0)
+            {
+                return null;
+            }
+            return new TitleBadge.Item(Loc.Get("update.repair", "Find a version for this game"), OpenRepair);
+        }
+
         // what the check at startup found for this mod, while nothing else is under way. Empty:
         // nothing to tell.
         private static string Newer()
@@ -165,6 +200,11 @@ namespace Shared
         private static void OpenCheck()
         {
             UpdatePanel.OpenCheck(new UpdateFlow(_disk, _assembly, _name, _version), _disk);
+        }
+
+        private static void OpenRepair()
+        {
+            UpdatePanel.OpenCheck(new UpdateFlow(_disk, _assembly, _name, _version, true), _disk);
         }
 
         // reaches for nothing: it counts from the next start
@@ -253,7 +293,9 @@ namespace Shared
             _startupFlow = null;
             if (flow.Current == UpdateFlow.Step.UpToDate)
             {
-                UnityEngine.Debug.Log("Island update: the check at startup found nothing newer.");
+                UnityEngine.Debug.Log(flow.Outcome == ReleaseChoice.Outcome.NeedsNewerGame
+                    ? "Island update: the check at startup found " + flow.Newest + ", which needs a newer game than build " + GameBuild + "."
+                    : "Island update: the check at startup found nothing newer.");
             }
             if (flow.Current != UpdateFlow.Step.Offer)
             {

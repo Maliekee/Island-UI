@@ -174,10 +174,19 @@ namespace IslandUI
             // in front, the pig farm's shape. Its one act (state 11) runs
             // DeathManager.CollectFlesh, which drags bodies in range into it through
             // ItemToChest - interception-aware below - and nothing reads its mirror.
+            //
+            // THE RECYCLING MACHINE (it opened vanilla's black
+            // panel beside ours). The same shape again: a bag with one act in
+            // front. Its act and its twice-daily run (RecycleMachineContents) read
+            // the slots through GetCurrentInventorySlot, unmasked below, so they
+            // work on the real slots; the NPC cleaners' deposit does too. Vanilla
+            // lights its Recycle act only while its panel is loaded, which an
+            // interception counts as - and the press is ours (Recycler.Press).
             return container.type == InventorySlot.Type.None
                 || container.type == InventorySlot.Type.Material
                 || container.type == InventorySlot.Type.FactoryBreed
-                || container.type == InventorySlot.Type.FleshCollector;
+                || container.type == InventorySlot.Type.FleshCollector
+                || container.type == InventorySlot.Type.Recycle;
         }
 
         // A Type.Bench whose item key neither the game's bench switch nor a

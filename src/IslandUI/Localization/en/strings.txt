@@ -106,6 +106,40 @@ bonds.you.head=FOR YOU
 bonds.you.head.help=Their love for you
 bonds.you.loves=loves you
 
+capsule.add_body=Add a body
+
+capsule.badge.belongs=not this cell: it goes in the {0} cell
+capsule.badge.not_part=not a part: it will not light
+capsule.badge.pick=click  →  what fits here
+capsule.badge.route=into the {0} cell
+
+capsule.cancel=Cancel
+capsule.confirm=Confirm
+
+capsule.hint.complete=Complete
+capsule.hint.far=Connect when you're at the capsule
+capsule.hint.fix=ctrl-click or right-click  →  {0}
+capsule.hint.robots.one={0} robot part
+capsule.hint.robots.other={0} robot parts
+capsule.hint.whole=Whole body used up
+
+capsule.part.body=body
+capsule.part.breasts=breasts
+capsule.part.head=head
+capsule.part.left_arm=left arm
+capsule.part.left_leg=left leg
+capsule.part.male=male parts
+capsule.part.right_arm=right arm
+capsule.part.right_leg=right leg
+
+capsule.pick.more={0} more in reach
+capsule.pick.none=No fitting pieces
+capsule.pick.whole=Used up whole
+capsule.pick.your_bag=Your bag
+
+capsule.title=Android Assembly
+capsule.whole_body=Whole body
+
 card.attack=Attack
 card.bench=Bench
 
@@ -262,6 +296,16 @@ console.unknown.help=({0} lists them)
 console.welcome.one=The game's command line. {0} command; type {1} for the list.
 console.welcome.other=The game's command line. {0} commands; type {1} for the list.
 
+craft.group.costume=Costume
+craft.group.decoration=Decoration
+craft.group.facility=Facility
+craft.group.food=Food
+craft.group.none=None
+
+craft.group.other=Other
+
+craft.group.weapon=Weapon
+
 craft.no_matches=No matches
 
 craft.section.bench_numbered=Bench {0}
@@ -289,6 +333,11 @@ craft.section.type.shoes=Shoes
 craft.section.type.support=Support
 craft.section.type.tool=Tool
 craft.section.type.tool2=Tool2
+
+craft.sections.by_bench=Sections by bench
+craft.sections.by_bench_tip=Each recipe under where it is made: by hand, then every bench and crafter in reach.
+craft.sections.by_group=Sections by group
+craft.sections.by_group_tip=Each recipe under the game's own group: Facility, Weapon, Costume, Decoration, Food or Other.
 
 dossier.age=AGE
 dossier.always_run=ALWAYS RUN
@@ -382,7 +431,7 @@ freemode.log={0}: off in free mode for now. Restart the game to use them again.
 gamever.build=Game build: {0}
 gamever.build_unknown=unknown
 gamever.dismiss=Hide until the game updates
-gamever.failed_body={0}. Those parts are not working; everything else is. A newer version of the mod may fit this game.
+gamever.failed_body_other={0}. Those parts are not working; everything else is. Another version of the mod may fit this game.
 gamever.failed_part.one={1}: {0} part
 gamever.failed_part.other={1}: {0} parts
 gamever.failed_title=Some parts did not load on this version of the game
@@ -951,18 +1000,14 @@ orders.chase_range.line=how far past that they chase an enemy, then turn back
 
 orders.combat=Combat
 
-orders.combat.aggressive=Aggressive
 orders.combat.aggressive.help=Attacks every enemy on sight.
-orders.combat.defensive=Defensive
 orders.combat.defensive.help=Fights back when attacked, and does not chase.\nWhile following: attacks whoever is hostile to you.
-orders.combat.guard=Guard
-orders.combat.guard.help=Attacks scouts and raiders on sight, and does not sleep at night.\nWhile following: as Aggressive.
+orders.combat.guard.help=Attacks scouts and raiders on sight, and does not sleep at night.\nWhile following: as Aggressor.
 orders.combat.name.aggressor=Aggressor
 orders.combat.name.defender=Defender
 orders.combat.name.guarder=Guarder
 orders.combat.name.other=Role {0}
 orders.combat.name.survivor=Survivor
-orders.combat.survival=Survival
 orders.combat.survival.help=Does not fight. Takes no damage.
 
 orders.edit_dialogue=Edit dialogue
@@ -975,21 +1020,15 @@ orders.following.yes=yes
 
 orders.job=Job
 
-orders.job.breeding=Breeding
-orders.job.breeding.help=Looks after the breeding facilities nearby.
-orders.job.breeding.needs=a pig farm or pen, a harvest box, a milker
-orders.job.digging=Digging
+orders.job.breeding.help=Tends the animals nearby: the pig farm breeds pigs, the pen's cows, sheep and birds give milk, wool and feathers to the harvest box, and whoever is in the milker is fed and watered.
+orders.job.cleaning.help=Clears away bodies within 10 m. Human bodies and dropped body parts go into the nearest trash can, their belongings into the harvest box. Animals are butchered into the harvest box. Leaves anyone unconscious alone.
+orders.job.cleaning.note=Clothes go to a recycling machine, if there is one. The trash cans empty at noon and midnight. Not while following.
 orders.job.digging.help=Digs up soil and stores it at the dig site.
-orders.job.digging.needs=a dig site
-orders.job.farming=Farming
 orders.job.farming.help=Tends the planters nearby and puts the harvest in the harvest box.
-orders.job.farming.needs=planters and a harvest box
-orders.job.food=Food
+orders.job.fishing.help=Fishes, and stores the catch at the fishing pond.
 orders.job.food.help=Gathers food and stores it in the food box.
-orders.job.food.needs=a food box
-orders.job.gathering=Gathering
-orders.job.gathering.help=Gathers branches, leaves, fibre and the like into the harvest box.
-orders.job.gathering.needs=a harvest box
+orders.job.gathering.help=Gathers branches, leaves, fibre and the like into the harvest box, and picks up what grows or lies within 10 m.
+orders.job.name.cleaning=Cleaning
 orders.job.name.excavate=Excavate
 orders.job.name.farm=Farm
 orders.job.name.fishing=Fishing
@@ -1002,20 +1041,41 @@ orders.job.name.none=None
 orders.job.name.other=Job {0}
 orders.job.name.repair=Repair
 orders.job.name.train=Train
-orders.job.needs=Needs
-orders.job.none=No job
 orders.job.none.help=Does no work. Libido recovers faster.
-orders.job.repair=Repair
 orders.job.repair.help=Repairs damaged buildings, nearest their waiting place first.
-orders.job.stone=Stone
+orders.job.short.cleaning=Bodies into the trash can
+orders.job.short.excavate=Soil into the dig site
+orders.job.short.farm=Tends planters, harvest into the box
+orders.job.short.fishing=Fish into the fishing pond
+orders.job.short.food=Food into the food box
+orders.job.short.harvest=Branches, leaves, fibre into the harvest box
+orders.job.short.livestock=Pigs, milk, wool and feathers
+orders.job.short.log=Wood into the lumber yard
+orders.job.short.mine=Stone into the quarry
+orders.job.short.none=No work, libido recovers faster
+orders.job.short.repair=Fixes damaged buildings
+orders.job.short.train=Sandbag practice, gains experience
 orders.job.stone.help=Mines stone and stores it at the quarry.
-orders.job.stone.needs=a quarry
-orders.job.training=Training
 orders.job.training.help=Trains on the sandbag and gains experience.
-orders.job.training.needs=a sandbag
-orders.job.wood=Wood
 orders.job.wood.help=Fells wood and stores it at the lumber yard.
-orders.job.wood.needs=a lumber yard
+
+orders.need.dig_site=Dig site
+orders.need.far={0}, out of reach
+orders.need.fishing_pond=Fishing pond
+orders.need.food_box=Food box
+orders.need.harvest_box=Harvest box
+orders.need.here={0} in their area
+orders.need.here_map={0} on this map
+orders.need.lumber_yard=Lumber yard
+orders.need.milker=Milker
+orders.need.none=none in their area
+orders.need.none_map=none on this map
+orders.need.optional=optional
+orders.need.pig_farm=Pig farm or pen
+orders.need.planters=Planters
+orders.need.quarry=Quarry
+orders.need.sandbag=Sandbag
+orders.need.trash_can=Trash can
 
 orders.option.house=Enter/Exit house
 orders.option.love=Allow love
@@ -1256,6 +1316,18 @@ recipe.status.crafted=Crafted {0} {1}
 recipe.status.need_more=Need {0} more {1}
 recipe.status.requires=Requires {0} — not in reach
 recipe.status.unavailable=Not available in this menu
+
+recycle.card.into=Recycles into
+recycle.card.skip=Not recycled
+
+recycle.nothing=Nothing recycled: it takes clothing and weapons crafted from two or more materials, and only where the materials fit in its slots.
+
+recycle.skip.kind=only clothing and weapons are recycled
+recycle.skip.materials=not crafted from two or more materials
+
+recycle.tip=Breaks clothing and weapons back into their materials, in its own slots, where they fit.
+
+recycle.tip.clock=It also runs by itself at midnight and noon.
 
 relations.head=Relations
 relations.history=History
@@ -1632,7 +1704,9 @@ talk.nothing=Nothing to discuss
 
 target.tab.nothing=nothing to target here
 
+tip.does=What it does
 tip.fix=Fix
+tip.needs=Needs
 
 unit.act=Act
 
@@ -1656,6 +1730,9 @@ unit.caption.inventory=INVENTORY
 
 unit.closer_by={0} m closer
 unit.details=Details
+
+unit.door.assembly=Assembly
+
 unit.manage=Manage
 
 unit.manage.remove_mode=Left Ctrl-click Remove: Remove Mode - remove anything you click, at any distance. Right-click ends it.
@@ -1729,7 +1806,7 @@ update.cancel=Cancel
 update.cancel_pending=Cancel the update
 update.check=Check for updates
 update.check_found=Check for updates: {0} available
-update.checking=Asking GitHub for the latest release…
+update.checking_list=Asking GitHub for the releases…
 update.checking_title=Checking for updates
 update.close=Close
 update.current=No newer release of Island UI or Island Ex than what you have.
@@ -1754,9 +1831,16 @@ update.fail_version=The mod inside the zip is not the version the release says i
 update.fail_zip=The release's zip has an entry outside the mod's folders, so all of it was refused ({0}).
 update.fail_zip_bad=The release's zip could not be read.
 update.failed_title=The update stopped
+update.fits=You have version {0}, the one made for this version of the game.
+update.fits_title=No other version fits better
 update.go_back=Go back to {0}
+update.install=Install ({0})
 update.keep_version=Keep this version
 update.keeps=Your other mods and your settings stay as they are. The current version is kept, so you can go back.
+update.newer_game=Version {0} needs a newer version of the game. What you have is the newest for yours.
+update.newer_game_title=Nothing newer for your game
+update.none_fits=Every release of Island UI needs a newer version of the game.
+update.none_fits_title=No version fits this game
 update.not_now=Not now
 update.note_back=goes back to {0} at the next start
 update.note_pending=updates to {0} at the next start
@@ -1771,12 +1855,15 @@ update.notice_not_loaded=The new version did not finish loading, so the previous
 update.notice_swap_failed=A file could not be replaced, so the previous version was put back.
 update.notice_title=The update did not go through
 update.notice_went_back=Undone: {0}.
+update.offer_fits_title=Version {0} fits this game
 update.offer_title=Version {0} is available
 update.option_failed=Windows refused to write to the game folder, so Check at startup stays as it was.
 update.option_title=That was not saved
 update.ready=Version {0} is verified and waiting. It takes over the next time you start the game; until then nothing has changed, and the mod's icon shows the pending change.
 update.ready_cancel=You can still cancel it from the icon's menu.
 update.ready_title=Ready: restart the game to finish
+update.repair=Find a version for this game
+update.repair_title=Finding a version for this game
 update.replaces=Update replaces:
 update.replaces_mod={0} {1} with {2}, in {3}
 update.replaces_stray=and moves the extra copy {0} out of plugins
@@ -1784,6 +1871,7 @@ update.sign=version {0} is available
 update.startup_off=Check at startup: off
 update.startup_on=Check at startup: on
 update.unpacking=Checking and unpacking…
+update.untested=Not yet tested on your game version. If it does not load, the previous version is put back.
 update.update=Update ({0})
 update.working_title=Updating to version {0}
 

@@ -95,6 +95,43 @@ bonds.you.head=К ВАМ
 bonds.you.head.help=Их любовь к вам
 bonds.you.loves=любит вас
 
+capsule.add_body=Поместите тело
+
+capsule.badge.belongs=не эта ячейка: место в ячейке «{0}»
+capsule.badge.not_part=не деталь: не загорится
+capsule.badge.pick=клик  →  что подходит сюда
+capsule.badge.route=в ячейку «{0}»
+capsule.hint.fix=Ctrl+клик или правый клик  →  {0}
+
+capsule.cancel=Отмена
+
+capsule.confirm=Подтвердить
+
+capsule.hint.complete=Готово
+capsule.hint.far=Соединить можно у капсулы
+capsule.hint.robots.one={0} деталь робота
+capsule.hint.robots.few={0} детали робота
+capsule.hint.robots.many={0} деталей робота
+capsule.hint.whole=Тело расходуется целиком
+
+capsule.part.body=тело
+capsule.part.breasts=грудь
+capsule.part.head=голова
+capsule.part.left_arm=левая рука
+capsule.part.left_leg=левая нога
+capsule.part.male=мужские части
+capsule.part.right_arm=правая рука
+capsule.part.right_leg=правая нога
+
+capsule.pick.more=ещё {0} поблизости
+capsule.pick.none=Нет подходящих деталей
+capsule.pick.whole=Расходуется целиком
+capsule.pick.your_bag=Ваша сумка
+
+capsule.title=Сборка андроида
+
+capsule.whole_body=Целое тело
+
 card.attack=Атака
 card.bench=Верстак
 
@@ -254,6 +291,14 @@ console.welcome.one=Командная строка игры. {0} команда
 console.welcome.few=Командная строка игры. {0} команды; введите {1}, чтобы увидеть список.
 console.welcome.many=Командная строка игры. {0} команд; введите {1}, чтобы увидеть список.
 
+craft.group.costume=Одежда
+craft.group.decoration=Украшения
+craft.group.facility=Постройки
+craft.group.food=Еда
+craft.group.none=Нет
+craft.group.other=Прочее
+craft.group.weapon=Оружие
+
 craft.no_matches=Ничего не найдено
 
 craft.section.bench_numbered=Верстак {0}
@@ -281,6 +326,11 @@ craft.section.type.shoes=Обувь
 craft.section.type.support=Поддержка
 craft.section.type.tool=Инструменты
 craft.section.type.tool2=Инструменты 2
+
+craft.sections.by_bench=Разделы по верстакам
+craft.sections.by_bench_tip=Каждый рецепт там, где он создаётся: вручную, затем каждый верстак и мастер поблизости.
+craft.sections.by_group=Разделы по группам
+craft.sections.by_group_tip=Каждый рецепт в группе самой игры: Постройки, Оружие, Одежда, Украшения, Еда или Прочее.
 
 
 dossier.always_run=ВСЕГДА БЕГОМ
@@ -368,7 +418,7 @@ drop.walk_use_on=подойти и применить  →  {0}
 gamever.build=Сборка игры: {0}
 gamever.build_unknown=неизвестна
 gamever.dismiss=Скрыть до обновления игры
-gamever.failed_body={0}. Эти части не работают, всё остальное работает. Более новая версия мода может подойти к этой игре.
+gamever.failed_body_other={0}. Эти части не работают, всё остальное работает. Другая версия мода может подойти к этой игре.
 gamever.failed_part.one={1}: {0} часть
 gamever.failed_part.few={1}: {0} части
 gamever.failed_part.many={1}: {0} частей
@@ -936,18 +986,14 @@ orders.chase_range=Дальность погони
 orders.chase_range.line=как далеко за этот предел они преследуют врага, прежде чем отступить
 orders.combat=Бой
 
-orders.combat.aggressive=Агрессивный
 orders.combat.aggressive.help=Нападает на любого врага, как только увидит.
-orders.combat.defensive=Оборонительный
 orders.combat.defensive.help=Отбивается, когда нападают, и не преследует.\nСледуя за вами: нападает на всех, кто враждебен к вам.
-orders.combat.guard=Охрана
-orders.combat.guard.help=Нападает на разведчиков и налётчиков, как только увидит, и не спит ночью.\nСледуя за вами: как «Агрессивный».
+orders.combat.guard.help=Нападает на разведчиков и налётчиков, как только увидит, и не спит ночью.\nСледуя за вами: как «Агрессор».
 orders.combat.name.aggressor=Агрессор
 orders.combat.name.defender=Защитник
 orders.combat.name.guarder=Страж
 orders.combat.name.other=Роль {0}
 orders.combat.name.survivor=Выживший
-orders.combat.survival=Выживание
 orders.combat.survival.help=Не сражается. Не получает урона.
 
 orders.edit_dialogue=Изменить реплики
@@ -960,21 +1006,15 @@ orders.following.yes=да
 
 orders.job=Работа
 
-orders.job.breeding=Разведение
-orders.job.breeding.help=Ухаживает за постройками для разведения поблизости.
-orders.job.breeding.needs=свиноферма или загон, ящик для урожая, доилка
-orders.job.digging=Раскопки
+orders.job.breeding.help=Ухаживает за животными поблизости: свиноферма разводит свиней, коровы, овцы и птицы в загоне дают молоко, шерсть и перья в ящик для урожая, а того, кто в доилке, кормят и поят.
+orders.job.cleaning.help=Убирает тела в радиусе 10 м. Человеческие тела и отрубленные части тела идут в ближайший мусорный бак, их вещи — в ящик для урожая. Животных разделывает в ящик для урожая. Тех, кто без сознания, не трогает.
+orders.job.cleaning.note=Одежда идёт в перерабатывающую машину, если она есть. Мусорные баки пустеют в полдень и в полночь. Не во время следования.
 orders.job.digging.help=Копает землю и складывает её на месте раскопок.
-orders.job.digging.needs=место раскопок
-orders.job.farming=Земледелие
 orders.job.farming.help=Ухаживает за грядками поблизости и кладёт урожай в ящик для урожая.
-orders.job.farming.needs=грядки и ящик для урожая
-orders.job.food=Еда
+orders.job.fishing.help=Ловит рыбу и складывает улов у рыболовного пруда.
 orders.job.food.help=Собирает еду и складывает её в ящик для еды.
-orders.job.food.needs=ящик для еды
-orders.job.gathering=Сбор
-orders.job.gathering.help=Собирает ветки, листья, волокно и прочее в ящик для урожая.
-orders.job.gathering.needs=ящик для урожая
+orders.job.gathering.help=Собирает ветки, листья, волокно и прочее в ящик для урожая и подбирает то, что растёт или лежит в радиусе 10 м.
+orders.job.name.cleaning=Уборка
 orders.job.name.excavate=Раскопки
 orders.job.name.farm=Ферма
 orders.job.name.fishing=Рыбалка
@@ -987,20 +1027,40 @@ orders.job.name.none=Нет
 orders.job.name.other=Работа {0}
 orders.job.name.repair=Ремонт
 orders.job.name.train=Тренировка
-orders.job.needs=Нужно
-orders.job.none=Без работы
 orders.job.none.help=Не работает. Либидо восстанавливается быстрее.
-orders.job.repair=Ремонт
 orders.job.repair.help=Чинит повреждённые постройки, начиная с ближайших к месту ожидания.
-orders.job.stone=Камень
+orders.job.short.cleaning=Тела в мусорный бак
+orders.job.short.excavate=Земля на место раскопок
+orders.job.short.farm=Ухаживает за грядками, урожай в ящик
+orders.job.short.fishing=Рыба к рыболовному пруду
+orders.job.short.food=Еда в ящик для еды
+orders.job.short.harvest=Ветки, листья, волокно в ящик для урожая
+orders.job.short.livestock=Свиньи, молоко, шерсть и перья
+orders.job.short.log=Древесина на дровяной склад
+orders.job.short.mine=Камень в каменоломню
+orders.job.short.none=Без работы, либидо восстанавливается быстрее
+orders.job.short.repair=Чинит повреждённые постройки
+orders.job.short.train=Тренировка на мешке, опыт
 orders.job.stone.help=Добывает камень и складывает его в каменоломне.
-orders.job.stone.needs=каменоломня
-orders.job.training=Тренировка
 orders.job.training.help=Тренируется на мешке с песком и получает опыт.
-orders.job.training.needs=мешок с песком
-orders.job.wood=Дерево
 orders.job.wood.help=Рубит деревья и складывает древесину на дровяном складе.
-orders.job.wood.needs=дровяной склад
+orders.need.dig_site=Место раскопок
+orders.need.far={0}, вне досягаемости
+orders.need.fishing_pond=Рыболовный пруд
+orders.need.food_box=Ящик для еды
+orders.need.harvest_box=Ящик для урожая
+orders.need.here={0} в рабочей зоне
+orders.need.here_map={0} на этой карте
+orders.need.lumber_yard=Дровяной склад
+orders.need.milker=Доилка
+orders.need.none=нет в рабочей зоне
+orders.need.none_map=нет на этой карте
+orders.need.optional=по желанию
+orders.need.pig_farm=Свиноферма или загон
+orders.need.planters=Грядки
+orders.need.quarry=Каменоломня
+orders.need.sandbag=Мешок с песком
+orders.need.trash_can=Мусорный бак
 
 orders.option.house=Вход/выход из дома
 orders.option.love=Разрешить любовь
@@ -1238,6 +1298,18 @@ recipe.status.crafted=Создано: {1} ×{0}
 recipe.status.need_more=Нужно ещё {0} {1}
 recipe.status.requires=Требуется {0} — вне досягаемости
 recipe.status.unavailable=Недоступно в этом меню
+
+recycle.card.into=Перерабатывается в
+recycle.card.skip=Не перерабатывается
+
+recycle.nothing=Ничего не переработано: машина берёт одежду и оружие, сделанные из двух и более материалов, и только если материалы помещаются в её ячейки.
+
+recycle.skip.kind=перерабатываются только одежда и оружие
+recycle.skip.materials=сделано не из двух и более материалов
+
+recycle.tip=Разбирает одежду и оружие обратно на материалы, в свои ячейки, если они помещаются.
+
+recycle.tip.clock=Также срабатывает сама в полночь и в полдень.
 
 relations.head=Отношения
 relations.history=История
@@ -1601,7 +1673,9 @@ talk.nothing=Не о чем говорить
 
 target.tab.nothing=здесь нечего выбрать целью
 
+tip.does=Что делает
 tip.fix=Решение
+tip.needs=Нужно
 
 unit.act=Действие
 
@@ -1625,6 +1699,8 @@ unit.caption.inventory=ИНВЕНТАРЬ
 
 unit.closer_by=на {0} м ближе
 unit.details=Подробности
+unit.door.assembly=Сборка
+
 unit.manage=Управлять
 unit.manage.remove_mode=Левый Ctrl + клик по «Убрать»: режим «Убрать» - убирает всё, по чему вы кликнете, на любом расстоянии. Правый клик - выход.
 unit.manage.tip=Переместить или убрать
@@ -1694,7 +1770,7 @@ update.cancel=Отмена
 update.cancel_pending=Отменить обновление
 update.check=Проверить обновления
 update.check_found=Проверить обновления: есть {0}
-update.checking=Запрашиваем у GitHub последний релиз…
+update.checking_list=Запрашиваем у GitHub список релизов…
 update.checking_title=Проверка обновлений
 update.close=Закрыть
 update.current=Нет релизов Island UI или Island Ex новее установленных у вас.
@@ -1719,9 +1795,17 @@ update.fail_version=Мод внутри zip-архива не той верси�
 update.fail_zip=В zip-архиве релиза есть запись вне папок мода, поэтому весь архив отклонён ({0}).
 update.fail_zip_bad=Не удалось прочитать zip-архив релиза.
 update.failed_title=Обновление остановлено
+update.fits=У вас версия {0}, сделанная для этой версии игры.
+update.fits_title=Лучше подходящей версии нет
 update.go_back=Вернуться к {0}
+update.install=Установить ({0})
 update.keep_version=Оставить эту версию
 update.keeps=Другие моды и настройки останутся без изменений. Текущая версия сохраняется, так что можно будет вернуться.
+update.untested=Ещё не проверена на вашей версии игры. Если она не загрузится, вернётся предыдущая версия.
+update.newer_game=Версии {0} нужна более новая версия игры. У вас самая новая версия для вашей игры.
+update.newer_game_title=Для вашей игры нет ничего новее
+update.none_fits=Каждому релизу Island UI нужна более новая версия игры.
+update.none_fits_title=Для этой игры нет подходящей версии
 update.not_now=Не сейчас
 update.note_back=вернётся к {0} при следующем запуске
 update.note_pending=обновится до {0} при следующем запуске
@@ -1736,12 +1820,15 @@ update.notice_not_loaded=Новая версия не загрузилась д�
 update.notice_swap_failed=Не удалось заменить файл, поэтому возвращена предыдущая версия.
 update.notice_title=Обновление не удалось
 update.notice_went_back=Отменено: {0}.
+update.offer_fits_title=Версия {0} подходит к этой игре
 update.offer_title=Доступна версия {0}
 update.option_failed=Windows не разрешила запись в папку игры, поэтому «Проверка при запуске» осталась без изменений.
 update.option_title=Настройка не сохранена
 update.ready=Версия {0} проверена и ждёт. Она вступит в силу при следующем запуске игры; до тех пор ничего не изменится, а значок мода показывает ожидающее изменение.
 update.ready_cancel=Вы ещё можете отменить это в меню значка.
 update.ready_title=Готово: перезапустите игру, чтобы завершить
+update.repair=Найти версию для этой игры
+update.repair_title=Ищем версию для этой игры
 update.replaces=Обновление заменит:
 update.replaces_mod={0} {1} на {2}, в {3}
 update.replaces_stray=и уберёт лишнюю копию {0} из plugins

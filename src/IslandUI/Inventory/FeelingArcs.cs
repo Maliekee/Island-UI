@@ -30,7 +30,9 @@ namespace IslandUI
     // HUD's painted glyph in a band of the panel's legend colour. A strand in that colour
     // runs to each that counts - dashed when it counts only from the area's edge - and one
     // out of reach stands faded, with none. Off the screen but within a screen of it, a tag
-    // on the edge says what and how far, pointing the way.
+    // on the edge says what and how far, pointing the way. The same pins mark the
+    // buildings a hovered job needs (JobNeeds.cs), with the building's own icon, and one
+    // out of reach there says how far it is on a chip under its foot.
     //
     // Immediate: the owner hands over this frame's marks and the set lays them out, reusing
     // what it drew last frame and hiding the rest. Everything is in the layer's own space
@@ -47,8 +49,10 @@ namespace IslandUI
         internal bool Faint;         // a pin's: it counts only from the area's edge (a dashed strand)
         internal bool Far;           // a pin's: out of reach - faded, no strand
         internal string Icon;        // a pin's glyph (AnimePieces: st_food, st_water, st_house)
+        internal Sprite Sprite;      // ...or the thing's own (a building's item icon), over Icon
         internal string Name;
         internal float Metres;
+        internal bool SaysMetres;    // a pin out of reach says how far it is, under its foot
     }
 
     internal sealed class ArcSet
@@ -101,6 +105,9 @@ namespace IslandUI
             internal RectTransform Root;
             internal CanvasGroup Fade;
             internal Image Ground, Shadow, NotchRim, Rim, Band, NotchBand, Paper, Glyph;
+            internal RectTransform Far;   // the distance chip under an out-of-reach pin
+            internal Image FarRim, FarPaper;
+            internal TextMeshProUGUI FarText;
         }
 
         private sealed class Tag
@@ -468,10 +475,40 @@ namespace IslandUI
             Place(pin.Paper.rectTransform, card, PinW - 3.2f, PinW - 3.2f);
             Place(pin.Glyph.rectTransform, card, PinW - 3.4f, PinW - 3.4f);
             if (pin.Band.color != mark.Tint) { pin.Band.color = mark.Tint; pin.NotchBand.color = mark.Tint; }
-            Sprite glyph = AnimePieces.Get(mark.Icon);
+            Sprite glyph = mark.Sprite != null ? mark.Sprite : AnimePieces.Get(mark.Icon);
             if (pin.Glyph.sprite != glyph) { pin.Glyph.sprite = glyph; }
             float alpha = mark.Far ? PinFaded : 1f;
             if (pin.Fade.alpha != alpha) { pin.Fade.alpha = alpha; }
+            PutPinMetres(pin, mark);
+        }
+
+        // OUT OF REACH, AND BY HOW MUCH: a small chip under the pin's foot in the
+        // edge tag's type, so a near miss reads as "move the place a little"
+        private void PutPinMetres(Pin pin, ArcMark mark)
+        {
+            bool says = mark.Far && mark.SaysMetres;
+            if (!says)
+            {
+                if (pin.Far != null) { Off(pin.Far); }
+                return;
+            }
+            if (pin.Far == null)
+            {
+                pin.Far = Holder(pin.Root, "Far");
+                pin.FarRim = Img(pin.Far, "Rim", "kit_dossier_chip", Ink, 8);
+                pin.FarPaper = Img(pin.Far, "Paper", "kit_dossier_chip", Paper, 8);
+                pin.FarText = Theme.MakeKitText(pin.Far, "Text", TagFont, Ink, TextAlignmentOptions.Center);
+                pin.FarText.enableWordWrapping = false;
+                pin.FarText.overflowMode = TextOverflowModes.Overflow;
+            }
+            On(pin.Far);
+            string text = Metres(mark.Metres);
+            if (pin.FarText.text != text) { pin.FarText.text = text; }
+            float w = pin.FarText.GetPreferredValues(text).x + 5f;
+            pin.Far.anchoredPosition = new Vector2(0f, -TagH * 0.5f - 2.5f);
+            Place(pin.FarRim.rectTransform, Vector2.zero, w + 1.6f, TagH + 1.6f);
+            Place(pin.FarPaper.rectTransform, Vector2.zero, w, TagH);
+            Place(pin.FarText.rectTransform, new Vector2(0f, 0.2f), w, TagH);
         }
 
         private void PutPill(int i, Vector2 at, int there, int back)
@@ -560,7 +597,7 @@ namespace IslandUI
             {
                 HideMark(tag.There);
                 HideMark(tag.Back);
-                Sprite glyph = AnimePieces.Get(mark.Icon);
+                Sprite glyph = mark.Sprite != null ? mark.Sprite : AnimePieces.Get(mark.Icon);
                 if (tag.Icon.sprite != glyph) { tag.Icon.sprite = glyph; }
                 Place(tag.Icon.rectTransform, new Vector2(x + TagIcon * 0.5f, 0f), TagIcon, TagIcon);
             }

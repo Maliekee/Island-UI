@@ -356,7 +356,7 @@ namespace Shared
             DeleteTree(PreviousDir);
             Remove(StatePath);
             Notify("went-back", Describe(undo));
-            log("update: went back from " + Describe(undo));
+            log("update: went back from " + Describe(undo, true));
         }
 
         private void Restore(Plan undo, string from)
@@ -446,12 +446,14 @@ namespace Shared
             return UpdateRules.InRoots(path, UpdateRules.AllRoots()) || UpdateRules.IsStrayDll(path);
         }
 
-        private static string Describe(Plan plan)
+        // "Island UI 0.9.0 to 0.10.0" for each mod the plan changed; back: the other way, from
+        // the version being left to the one restored
+        private static string Describe(Plan plan, bool back = false)
         {
             var parts = new List<string>();
             foreach (ModChange mod in plan.Mods)
             {
-                parts.Add(mod.Name + " " + mod.From + " to " + mod.To);
+                parts.Add(mod.Name + " " + (back ? mod.To + " to " + mod.From : mod.From + " to " + mod.To));
             }
             return string.Join(", ", parts.ToArray());
         }

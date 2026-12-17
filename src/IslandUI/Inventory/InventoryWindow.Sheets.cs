@@ -1227,7 +1227,8 @@ namespace IslandUI
                     float dropY = formRow ? FormCaptionH : (h - KitDropdown.Height) * 0.5f;
                     float dropW = right - dropX - (formRow && line.Style == StyleDropFacing ? FacingRoomW : 0f);
                     string key = line.Arg + "|" + dropW.ToString("0") + "|" + (formRow ? "p|" : string.Empty)
-                        + (line.Options != null ? string.Join("", line.Options) : string.Empty);
+                        + (line.Options != null ? string.Join("", line.Options) : string.Empty)
+                        + (line.Subtitles != null ? "|" + string.Join("", line.Subtitles) : string.Empty);
                     if (row.Drop != null && row.DropKey != key)
                     {
                         row.Drop.Destroy();
@@ -1241,8 +1242,17 @@ namespace IslandUI
                         // row it may fall over
                         row.Drop = KitDropdown.Create(row.Go.transform, "Drop", dropX,
                             dropY, dropW, line.Options, line.Index,
-                            index => ChooseOrder(owner, which, index), line.Icons, _root.transform, formRow);
+                            index => ChooseOrder(owner, which, index), line.Icons, _root.transform, formRow,
+                            subtitles: line.Subtitles);
                         row.DropKey = key;
+                    }
+                    if (row.Drop != null)
+                    {
+                        row.Drop.RowTips = line.RowTips;   // rebuilt with the page: a language switch reaches them
+                        if (ReferenceEquals(line.Options, _workLabels))
+                        {
+                            NoteJobDrop(row.Drop, plate);   // its hovered job pins the buildings (JobNeeds.cs)
+                        }
                     }
                     split = dropX;
                     if (formRow)

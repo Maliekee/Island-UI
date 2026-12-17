@@ -51,7 +51,41 @@ namespace IslandUI
             ["bench_surround"] = 28,
             ["bench_spring"] = 29,
             ["bench_drink"] = 30,
+            ["bench_cassie"] = 16,      // Cassie's own recipes, as she has them
+            [TerminalKey] = TerminalPanel,
         };
+
+        // THE FABRICATION TERMINAL (machine_cassie) has no recipes of its own: its
+        // panel is the recipes of the benches stored in it (CraftManager.CassieRecipes).
+        // So it is never a panel here - in reach, it stands for the benches inside it
+        // (TerminalBenches), and a Craft on it opens the menu at the top.
+        internal const string TerminalKey = "machine_cassie";
+        internal const int TerminalPanel = 31;
+
+        private static void TerminalBenches(InventorySlot terminal, HashSet<int> result)
+        {
+            ItemSlot[] slots = terminal != null ? terminal.slots : null;
+            if (slots == null)
+            {
+                return;
+            }
+            for (int i = 0; i < slots.Length; i++)
+            {
+                ItemSlot slot = slots[i];
+                if (slot != null && slot.stack > 0 && PanelOf(slot.itemKey) is int panel
+                    && panel != 0 && panel != TerminalPanel)
+                {
+                    result.Add(panel);
+                }
+            }
+        }
+
+        // A panel with recipes to read: inside craftData, with its array.
+        private static CraftInfo[] RecipesOf(ManagersScript mn, int panelID)
+        {
+            CraftManager.CraftData[] data = mn.craftMN.craftData;
+            return panelID >= 0 && panelID < data.Length && data[panelID] != null ? data[panelID].craftInfo : null;
+        }
 
         private static CraftInfo[] _pristine;
         private static bool _gridDumped;
@@ -98,8 +132,9 @@ namespace IslandUI
             {
                 // EVERY BENCH AND CRAFTER OPENS THE WHOLE MENU, scrolled to its
                 // section (BrowserShell.RevealPanel) - never its recipes alone: the
-                // game's own bench panel is what the one menu replaces
-                BrowserShell.RevealPanel = id;
+                // game's own bench panel is what the one menu replaces. The
+                // terminal has no section: its benches' recipes are in the menu.
+                BrowserShell.RevealPanel = id == TerminalPanel ? 0 : id;
                 id = 0;
             }
         }
@@ -328,7 +363,11 @@ namespace IslandUI
             var extras = new List<CraftInfo>();
             foreach (int panelID in panelIDs)
             {
-                CraftInfo[] recipes = mn.craftMN.craftData[panelID].craftInfo;
+                CraftInfo[] recipes = RecipesOf(mn, panelID);
+                if (recipes == null)
+                {
+                    continue;   // a panel the game has no array for: never the whole menu's fault
+                }
                 for (int i = 0; i < recipes.Length; i++)
                 {
                     if (recipes[i] != null && seen.Add(recipes[i].name))
@@ -373,7 +412,14 @@ namespace IslandUI
                     && ReachRule.Live(bench, center, ReachRule.Workshop)
                     && PanelOf(info.itemKey) is int panelID && panelID != 0)
                 {
-                    result.Add(panelID);
+                    if (panelID == TerminalPanel)
+                    {
+                        TerminalBenches(bench, result);
+                    }
+                    else
+                    {
+                        result.Add(panelID);
+                    }
                 }
             }
             if (BossBench.Live(center) != null)
@@ -462,10 +508,18 @@ namespace IslandUI
 
         // Grouping-as-ordering: recipes cluster by the selected dimension. SourceBench
         // is the natural build order (innate first, then per bench) — a no-op. ItemType
-        // stable-sorts by the game's own item category, preserving inner order.
+        // stable-sorts by the game's own item category, preserving inner order;
+        // GameGroup the same way by the game's recipe groups (CraftGroups).
         // Always returns a new/unchanged array — the pristine array is never mutated.
         private static CraftInfo[] ApplyGrouping(ManagersScript mn, CraftInfo[] recipes)
         {
+            CraftGroups.LogOnce(mn, recipes);
+            if (Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.GameGroup)
+            {
+                return recipes
+                    .OrderBy(recipe => recipe != null ? (int)CraftGroups.Of(mn, recipe) : int.MaxValue)
+                    .ToArray();
+            }
             if (Settings.GroupRecipesBy.Value != Settings.RecipeGrouping.ItemType)
             {
                 return recipes;

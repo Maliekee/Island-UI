@@ -16,6 +16,7 @@ namespace IslandUI
     internal static partial class BrowserShell
     {
         private const float SheetHeaderSize = 8.5f;
+        private static readonly string DimHex = "#" + ColorUtility.ToHtmlStringRGB(UI.Blueprint.Dim);
 
         private static void ApplySheet()
         {
@@ -90,7 +91,10 @@ namespace IslandUI
 
         // A section is a ruled band: its name lettered in capitals, a rule running
         // from the name to the fold arrow, and the band closed by a rule beneath.
-        private static void SheetHeader(HeaderView h, string text, bool hasIcon)
+        // A group's mark is already a stencil (CraftGroups.Mark): lettered in the
+        // ink as it is, where a bench's item is made a drawing. `count` >= 0 is
+        // the section's size, set after the name in the dim ink.
+        private static void SheetHeader(HeaderView h, string text, bool hasIcon, bool mark = false, int count = -1)
         {
             if (h.Rule == null)
             {
@@ -105,8 +109,14 @@ namespace IslandUI
                 h.Label.fontSize = SheetHeaderSize;
                 h.Label.fontStyle = FontStyles.Normal;
             }
-            h.Label.text = text.ToUpperInvariant();
-            if (hasIcon && h.Icon.sprite != null)
+            h.Label.text = count >= 0
+                ? text.ToUpperInvariant() + "<color=" + DimHex + "><size=82%>  " + count + "</size></color>"
+                : text.ToUpperInvariant();
+            if (hasIcon && mark)
+            {
+                h.Icon.color = UI.Blueprint.Ink;
+            }
+            else if (hasIcon && h.Icon.sprite != null)
             {
                 Sprite drawn = UI.Blueprint.Drawing(h.Icon.sprite, 44);
                 if (drawn != null)

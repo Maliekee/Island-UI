@@ -95,6 +95,42 @@ bonds.you.head=POR TI
 bonds.you.head.help=Su amor por ti
 bonds.you.loves=te ama
 
+capsule.add_body=Añade un cuerpo
+
+capsule.badge.belongs=esta celda no: va en la celda de {0}
+capsule.badge.not_part=no es una pieza: no se iluminará
+capsule.badge.pick=clic  →  lo que encaja aquí
+capsule.badge.route=a la celda de {0}
+capsule.hint.fix=Ctrl+clic o clic derecho  →  {0}
+
+capsule.cancel=Cancelar
+
+capsule.confirm=Confirmar
+
+capsule.hint.complete=Completo
+capsule.hint.far=Conecta cuando estés en la cápsula
+capsule.hint.robots.one={0} pieza robótica
+capsule.hint.robots.other={0} piezas robóticas
+capsule.hint.whole=Se consume el cuerpo entero
+
+capsule.part.body=cuerpo
+capsule.part.breasts=pechos
+capsule.part.head=cabeza
+capsule.part.left_arm=brazo izquierdo
+capsule.part.left_leg=pierna izquierda
+capsule.part.male=partes masculinas
+capsule.part.right_arm=brazo derecho
+capsule.part.right_leg=pierna derecha
+
+capsule.pick.more={0} más al alcance
+capsule.pick.none=No hay piezas que encajen
+capsule.pick.whole=Se consume entero
+capsule.pick.your_bag=Tu bolsa
+
+capsule.title=Ensamblaje de androide
+
+capsule.whole_body=Cuerpo entero
+
 card.attack=Ataque
 card.bench=Banco
 
@@ -251,6 +287,14 @@ console.unknown.help=({0} los lista)
 console.welcome.one=La línea de comandos del juego. {0} comando; escribe {1} para ver la lista.
 console.welcome.other=La línea de comandos del juego. {0} comandos; escribe {1} para ver la lista.
 
+craft.group.costume=Vestuario
+craft.group.decoration=Decoración
+craft.group.facility=Instalaciones
+craft.group.food=Comida
+craft.group.none=Ninguna
+craft.group.other=Otros
+craft.group.weapon=Armas
+
 craft.no_matches=Sin resultados
 
 craft.section.bench_numbered=Banco {0}
@@ -278,6 +322,11 @@ craft.section.type.shoes=Calzado
 craft.section.type.support=Apoyo
 craft.section.type.tool=Herramienta
 craft.section.type.tool2=Herramienta 2
+
+craft.sections.by_bench=Secciones por banco
+craft.sections.by_bench_tip=Cada receta bajo el lugar donde se fabrica: a mano y luego cada banco y artesano a tu alcance.
+craft.sections.by_group=Secciones por grupo
+craft.sections.by_group_tip=Cada receta bajo el grupo del propio juego: Instalaciones, Armas, Vestuario, Decoración, Comida u Otros.
 
 
 dossier.always_run=CORRER SIEMPRE
@@ -364,7 +413,7 @@ drop.walk_use_on=ir y usar en  →  {0}
 gamever.build=Compilación del juego: {0}
 gamever.build_unknown=desconocida
 gamever.dismiss=Ocultar hasta que el juego se actualice
-gamever.failed_body={0}. Esas partes no funcionan; todo lo demás sí. Una versión más reciente del mod puede encajar con este juego.
+gamever.failed_body_other={0}. Esas partes no funcionan; todo lo demás sí. Otra versión del mod puede encajar con este juego.
 gamever.failed_part.one={1}: {0} parte
 gamever.failed_part.other={1}: {0} partes
 gamever.failed_title=Algunas partes no se cargaron en esta versión del juego
@@ -926,18 +975,14 @@ orders.chase_range=Alcance de persecución
 orders.chase_range.line=hasta dónde persigue a un enemigo más allá de eso, antes de volver
 orders.combat=Combate
 
-orders.combat.aggressive=Agresivo
 orders.combat.aggressive.help=Ataca a cualquier enemigo que vea.
-orders.combat.defensive=Defensivo
 orders.combat.defensive.help=Se defiende si le atacan, y no persigue.\nAl seguirte: ataca a quien te sea hostil.
-orders.combat.guard=Guardia
-orders.combat.guard.help=Ataca a exploradores y asaltantes en cuanto los ve, y no duerme por la noche.\nAl seguirte: como Agresivo.
+orders.combat.guard.help=Ataca a exploradores y asaltantes en cuanto los ve, y no duerme por la noche.\nAl seguirte: como Agresor.
 orders.combat.name.aggressor=Agresor
 orders.combat.name.defender=Defensor
 orders.combat.name.guarder=Guardián
 orders.combat.name.other=Rol {0}
 orders.combat.name.survivor=Superviviente
-orders.combat.survival=Supervivencia
 orders.combat.survival.help=No pelea. No recibe daño.
 
 orders.edit_dialogue=Editar diálogo
@@ -950,21 +995,15 @@ orders.following.yes=sí
 
 orders.job=Trabajo
 
-orders.job.breeding=Cría
-orders.job.breeding.help=Atiende las instalaciones de cría cercanas.
-orders.job.breeding.needs=una granja de cerdos o un corral, una caja de cosecha, una ordeñadora
-orders.job.digging=Excavación
+orders.job.breeding.help=Cuida de los animales cercanos: la granja de cerdos cría cerdos, las vacas, ovejas y aves del corral dan leche, lana y plumas a la caja de cosecha, y quien esté en la ordeñadora recibe comida y agua.
+orders.job.cleaning.help=Retira los cuerpos en 10 m a la redonda. Los cuerpos humanos y las partes del cuerpo caídas van al cubo de basura más cercano, sus pertenencias a la caja de cosecha. Los animales se despiezan en la caja de cosecha. Deja en paz a quien esté inconsciente.
+orders.job.cleaning.note=La ropa va a una máquina de reciclaje, si hay una. Los cubos de basura se vacían a mediodía y a medianoche. No mientras te sigue.
 orders.job.digging.help=Cava tierra y la guarda en la zona de excavación.
-orders.job.digging.needs=una zona de excavación
-orders.job.farming=Cultivo
 orders.job.farming.help=Cuida las jardineras cercanas y pone la cosecha en la caja de cosecha.
-orders.job.farming.needs=jardineras y una caja de cosecha
-orders.job.food=Comida
+orders.job.fishing.help=Pesca y guarda la captura en el estanque de pesca.
 orders.job.food.help=Recoge comida y la guarda en la caja de comida.
-orders.job.food.needs=una caja de comida
-orders.job.gathering=Recolección
-orders.job.gathering.help=Recoge ramas, hojas, fibra y similares en la caja de cosecha.
-orders.job.gathering.needs=una caja de cosecha
+orders.job.gathering.help=Recoge ramas, hojas, fibra y similares en la caja de cosecha, y recoge lo que crece o hay en el suelo en 10 m a la redonda.
+orders.job.name.cleaning=Limpieza
 orders.job.name.excavate=Excavar
 orders.job.name.farm=Cultivar
 orders.job.name.fishing=Pescar
@@ -977,20 +1016,40 @@ orders.job.name.none=Ninguno
 orders.job.name.other=Trabajo {0}
 orders.job.name.repair=Reparar
 orders.job.name.train=Entrenar
-orders.job.needs=Requiere
-orders.job.none=Sin trabajo
 orders.job.none.help=No trabaja. La libido se recupera más rápido.
-orders.job.repair=Reparación
 orders.job.repair.help=Repara edificios dañados, primero los más cercanos a su puesto de espera.
-orders.job.stone=Piedra
+orders.job.short.cleaning=Cuerpos al cubo de basura
+orders.job.short.excavate=Tierra a la zona de excavación
+orders.job.short.farm=Cuida jardineras, cosecha a la caja
+orders.job.short.fishing=Pescado al estanque de pesca
+orders.job.short.food=Comida a la caja de comida
+orders.job.short.harvest=Ramas, hojas, fibra a la caja de cosecha
+orders.job.short.livestock=Cerdos, leche, lana y plumas
+orders.job.short.log=Madera al aserradero
+orders.job.short.mine=Piedra a la cantera
+orders.job.short.none=Sin trabajo, la libido se recupera antes
+orders.job.short.repair=Arregla edificios dañados
+orders.job.short.train=Práctica con el saco, gana experiencia
 orders.job.stone.help=Extrae piedra y la guarda en la cantera.
-orders.job.stone.needs=una cantera
-orders.job.training=Entrenamiento
 orders.job.training.help=Entrena con el saco de arena y gana experiencia.
-orders.job.training.needs=un saco de arena
-orders.job.wood=Madera
 orders.job.wood.help=Tala madera y la guarda en el aserradero.
-orders.job.wood.needs=un aserradero
+orders.need.dig_site=Zona de excavación
+orders.need.far={0}, fuera de alcance
+orders.need.fishing_pond=Estanque de pesca
+orders.need.food_box=Caja de comida
+orders.need.harvest_box=Caja de cosecha
+orders.need.here={0} en su zona
+orders.need.here_map={0} en este mapa
+orders.need.lumber_yard=Aserradero
+orders.need.milker=Ordeñadora
+orders.need.none=ninguno en su zona
+orders.need.none_map=ninguno en este mapa
+orders.need.optional=opcional
+orders.need.pig_farm=Granja de cerdos o corral
+orders.need.planters=Jardineras
+orders.need.quarry=Cantera
+orders.need.sandbag=Saco de arena
+orders.need.trash_can=Cubo de basura
 
 orders.option.house=Entrar/salir de casa
 orders.option.love=Permitir amor
@@ -1221,6 +1280,18 @@ recipe.status.crafted=Fabricado: {0} {1}
 recipe.status.need_more=Faltan {0} {1}
 recipe.status.requires=Requiere {0} — fuera de alcance
 recipe.status.unavailable=No disponible en este menú
+
+recycle.card.into=Se recicla en
+recycle.card.skip=No se recicla
+
+recycle.nothing=Nada reciclado: acepta ropa y armas fabricadas con dos o más materiales, y solo si los materiales caben en sus casillas.
+
+recycle.skip.kind=solo se recicla ropa y armas
+recycle.skip.materials=no está fabricado con dos o más materiales
+
+recycle.tip=Descompone ropa y armas en sus materiales, en sus propias casillas, si caben.
+
+recycle.tip.clock=También funciona sola a medianoche y a mediodía.
 
 relations.head=Relaciones
 relations.history=Historial
@@ -1583,7 +1654,9 @@ talk.nothing=Nada de qué hablar
 
 target.tab.nothing=nada que fijar como objetivo aquí
 
+tip.does=Qué hace
 tip.fix=Solución
+tip.needs=Necesita
 
 unit.act=Actuar
 
@@ -1607,6 +1680,8 @@ unit.caption.inventory=INVENTARIO
 
 unit.closer_by={0} m más cerca
 unit.details=Detalles
+unit.door.assembly=Ensamblaje
+
 unit.manage=Gestionar
 unit.manage.remove_mode=Ctrl izquierdo + clic en Quitar: modo Quitar - quita todo lo que pulses, a cualquier distancia. Clic derecho para salir.
 unit.manage.tip=Moverlo o quitarlo
@@ -1676,7 +1751,7 @@ update.cancel=Cancelar
 update.cancel_pending=Cancelar la actualización
 update.check=Buscar actualizaciones
 update.check_found=Buscar actualizaciones: {0} disponible
-update.checking=Consultando en GitHub el último lanzamiento…
+update.checking_list=Consultando en GitHub los lanzamientos…
 update.checking_title=Buscando actualizaciones
 update.close=Cerrar
 update.current=No hay ningún lanzamiento de Island UI ni de Island Ex más reciente que el tuyo.
@@ -1701,9 +1776,17 @@ update.fail_version=El mod dentro del zip no es la versión que indica el lanzam
 update.fail_zip=El zip del lanzamiento tiene una entrada fuera de las carpetas del mod, así que se ha rechazado entero ({0}).
 update.fail_zip_bad=No se ha podido leer el zip del lanzamiento.
 update.failed_title=La actualización se ha detenido
+update.fits=Tienes la versión {0}, la hecha para esta versión del juego.
+update.fits_title=Ninguna otra versión encaja mejor
 update.go_back=Volver a {0}
+update.install=Instalar ({0})
 update.keep_version=Conservar esta versión
 update.keeps=Tus otros mods y tus ajustes se quedan como están. La versión actual se conserva, así que puedes volver a ella.
+update.untested=Aún no se ha probado con tu versión del juego. Si no carga, se restaura la versión anterior.
+update.newer_game=La versión {0} necesita una versión más reciente del juego. Lo que tienes es lo más reciente para la tuya.
+update.newer_game_title=Nada más reciente para tu juego
+update.none_fits=Todos los lanzamientos de Island UI necesitan una versión más reciente del juego.
+update.none_fits_title=Ninguna versión encaja con este juego
 update.not_now=Ahora no
 update.note_back=vuelve a {0} en el próximo inicio
 update.note_pending=se actualiza a {0} en el próximo inicio
@@ -1718,12 +1801,15 @@ update.notice_not_loaded=La nueva versión no terminó de cargar, así que se ha
 update.notice_swap_failed=No se ha podido sustituir un archivo, así que se ha restaurado la versión anterior.
 update.notice_title=La actualización no se ha completado
 update.notice_went_back=Deshecho: {0}.
+update.offer_fits_title=La versión {0} encaja con este juego
 update.offer_title=La versión {0} está disponible
 update.option_failed=Windows no ha permitido escribir en la carpeta del juego, así que Buscar al iniciar sigue como estaba.
 update.option_title=No se ha guardado
 update.ready=La versión {0} está verificada y a la espera. Entra en vigor la próxima vez que inicies el juego; hasta entonces no cambia nada, y el icono del mod muestra el cambio pendiente.
 update.ready_cancel=Aún puedes cancelarla desde el menú del icono.
 update.ready_title=Listo: reinicia el juego para terminar
+update.repair=Buscar una versión para este juego
+update.repair_title=Buscando una versión para este juego
 update.replaces=La actualización sustituye:
 update.replaces_mod={0} {1} por {2}, en {3}
 update.replaces_stray=y saca la copia sobrante {0} de plugins

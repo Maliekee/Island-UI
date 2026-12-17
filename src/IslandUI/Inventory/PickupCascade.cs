@@ -553,7 +553,7 @@ namespace IslandUI
 
         // every field SlotLoadSlot copies, and `common` unconditionally: SlotLoadSlot
         // leaves the target's person in place when the source has none
-        private static void Swap(ItemSlot a, ItemSlot b)
+        internal static void Swap(ItemSlot a, ItemSlot b)
         {
             Sprite image = a.itemImage; a.itemImage = b.itemImage; b.itemImage = image;
             string key = a.itemKey; a.itemKey = b.itemKey; b.itemKey = key;
@@ -568,7 +568,7 @@ namespace IslandUI
 
         // the Shared Bag cell is a vanilla UI slot: its picture and number are
         // drawn from these fields only when something asks
-        private static void Redraw(ManagersScript mn, ItemSlot slot)
+        internal static void Redraw(ManagersScript mn, ItemSlot slot)
         {
             Transform image = slot.transform.Find("itemImage");
             if (image != null && mn != null && mn.itemMN != null)

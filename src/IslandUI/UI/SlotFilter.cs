@@ -38,7 +38,10 @@ namespace IslandUI.UI
             return occupant == 2 ? Theme.RosterControl : Theme.ParseColor("#3F7163", Color.white);
         }
 
-        public static bool Attach(Transform parent, ManagersScript mn, float x, float top, bool dark, int occupant = 0)
+        // `reserve`: the row's right end the field leaves free (the pill, and in
+        // crafting the section switch)
+        public static bool Attach(Transform parent, ManagersScript mn, float x, float top, bool dark, int occupant = 0,
+            float reserve = Slot.PillReserve)
         {
             if (parent == null) return false;
             if (_header == null)
@@ -86,7 +89,7 @@ namespace IslandUI.UI
             // to the row's end, short of the collapse-all pill: a fixed 120 was sized
             // when the well still started at the row's left, and once the name stood
             // before it, it ran under the pill
-            Theme.Place((RectTransform)field.Go.transform, X, 0f, _header.sizeDelta.x - X - Slot.PillReserve, H);
+            Theme.Place((RectTransform)field.Go.transform, X, 0f, _header.sizeDelta.x - X - reserve, H);
             if (!field.Go.activeSelf) field.Go.SetActive(true);
             // crafting is a blueprint (BrowserShell.Sheet.cs), the vicinity the
             // facelift's leather; the roster is the shed's

@@ -235,7 +235,7 @@ namespace IslandUI
                     Who = who,
                     Dist = Vector3.Distance(here, who.transform.position),
                     Following = move != null && move.npcType == NPCMove.NPCType.Follow,
-                    Kind = _mn.uiMN != null ? _mn.uiMN.GetNPCColorID(who.npcID) : 0,
+                    Kind = RosterKind(who),
                     Job = move != null ? (int)move.workType : 0,
                 };
                 entry.InReach = ReachRule.Live(who, here, ReachRule.Near);   // D145, the unit's own
@@ -361,6 +361,18 @@ namespace IslandUI
         // "type" is their own name, so the section was called after whoever came
         // first - the story characters were grouped as a kind called Cassie.
         private const int StoryBucket = 5;
+
+        // Vanilla's bucket, except the main character you are not playing: the game
+        // lists them under its story characters (UIManager.RefreshStoryHeroRows, beta
+        // 0.6.0.9+), while GetNPCColorID still gives Man and Yona a bucket of their own.
+        private static int RosterKind(CommonStates who)
+        {
+            if (who.npcID == 0 || who.npcID == 1)
+            {
+                return StoryBucket;
+            }
+            return _mn.uiMN != null ? _mn.uiMN.GetNPCColorID(who.npcID) : 0;
+        }
 
         // Only the game's own names are cached; the mod's words are read at use,
         // so a language switch reaches them.

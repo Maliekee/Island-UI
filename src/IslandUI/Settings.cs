@@ -21,6 +21,7 @@ namespace IslandUI
             SourceBench,
             ItemType,
             None,
+            GameGroup,      // the game's recipe groups (Crafting/CraftGroups.cs)
         }
 
         // ---------- [Window] ----------
@@ -123,7 +124,7 @@ namespace IslandUI
             CustomGrid = cfg.Bind("Browser", "CustomGrid", true,
                 "Show recipes in Island UI's crafting grid. Bench menus keep the game's grid. Off = the game's grid everywhere.");
             GroupRecipesBy = cfg.Bind("Browser", "GroupRecipesBy", RecipeGrouping.SourceBench,
-                "How recipes are grouped under headings: SourceBench (your own recipes first, then each bench in reach), ItemType (the game's item categories) or None (the game's order, no headings).");
+                "How recipes are grouped under headings: SourceBench (your own recipes first, then each bench in reach), GameGroup (the game's recipe groups: Facility, Weapon, Costume, Decoration, Food, Other), ItemType (the game's item categories) or None (the game's order, no headings). The switch beside the crafting window's filter picks SourceBench or GameGroup.");
             ScrollSpeed = cfg.Bind("Browser", "ScrollSpeed", 2f,
                 "Mouse-wheel speed in the crafting window: rows moved per wheel notch. Higher scrolls faster.");
 

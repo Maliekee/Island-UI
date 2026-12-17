@@ -289,7 +289,32 @@ namespace IslandUI.UI
             return grey;
         }
 
-        private static Sprite BuildMask(Sprite source, bool quiet = false, bool grey = false)
+        // THE WHITE OF A GAME ICON, AS A MASK. The game's tab icons are white
+        // shapes on a dark keyline; on a dark sheet the keyline is mud, and a
+        // plain mask (alpha only) melts the two into one blob. This keeps the
+        // light pixels and drops the dark ones. `fatten` grows the result by a
+        // pixel, for an icon that is a hair once its keyline is gone (the sword).
+        private static readonly System.Collections.Generic.Dictionary<string, Sprite> LightSprites
+            = new System.Collections.Generic.Dictionary<string, Sprite>();
+
+        public static Sprite LightOf(string name, bool fatten = false)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return null;
+            }
+            if (LightSprites.TryGetValue(name, out Sprite hit))
+            {
+                return hit;
+            }
+            Sprite source = FindSprite(name);
+            Sprite light = source != null ? BuildMask(source, quiet: true, light: true, fatten: fatten) : null;
+            LightSprites[name] = light;
+            return light;
+        }
+
+        private static Sprite BuildMask(Sprite source, bool quiet = false, bool grey = false,
+            bool light = false, bool fatten = false)
         {
             try
             {
@@ -313,9 +338,22 @@ namespace IslandUI.UI
                         px[i] = new Color32(l, l, l, px[i].a);
                         continue;
                     }
+                    if (light)
+                    {
+                        // the light part only: dark (the keyline) is gone by 110,
+                        // full white from about 216
+                        float l = 0.299f * px[i].r + 0.587f * px[i].g + 0.114f * px[i].b;
+                        float keep = Mathf.Clamp01((l - 110f) * 2.4f / 255f);
+                        px[i] = new Color32(255, 255, 255, (byte)(px[i].a * keep));
+                        continue;
+                    }
                     // shape only: white at the pixel's own opacity, so Image.color
                     // multiplies against 1 and the tint survives intact
                     px[i] = new Color32(255, 255, 255, px[i].a);
+                }
+                if (fatten)
+                {
+                    px = Grow(px, w, h);
                 }
                 flat.SetPixels32(px);
                 flat.Apply();
@@ -339,6 +377,33 @@ namespace IslandUI.UI
                     + " - using it unmasked, which will be wrong unless it is white");
                 return source;
             }
+        }
+
+        // a 3x3 maximum on alpha: every shape one pixel wider all round
+        private static Color32[] Grow(Color32[] px, int w, int h)
+        {
+            var grown = new Color32[px.Length];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    byte a = 0;
+                    for (int dy = -1; dy <= 1; dy++)
+                    {
+                        int yy = y + dy;
+                        if (yy < 0 || yy >= h) continue;
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            int xx = x + dx;
+                            if (xx < 0 || xx >= w) continue;
+                            byte n = px[yy * w + xx].a;
+                            if (n > a) a = n;
+                        }
+                    }
+                    grown[y * w + x] = new Color32(255, 255, 255, a);
+                }
+            }
+            return grown;
         }
 
         // ---------- the UI kit (docs/ui-kit.md) ----------

@@ -4,7 +4,7 @@
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>IslandUI</AssemblyName>
     <RootNamespace>IslandUI</RootNamespace>
-    <Version>0.9.9</Version>
+    <Version>0.9.10</Version>
     <LangVersion>latest</LangVersion>
     <!-- Live Steam install: the game that actually runs. BepInEx and our plugin live here;
          binary/ is only a pristine reference copy for decompilation. -->
@@ -26,6 +26,7 @@
     <Compile Include="..\Shared\Update\UpdateFlow.cs" Link="Shared\Update\UpdateFlow.cs" />
     <Compile Include="..\Shared\Update\UpdateNet.cs" Link="Shared\Update\UpdateNet.cs" />
     <Compile Include="..\Shared\Update\UpdatePanel.cs" Link="Shared\Update\UpdatePanel.cs" />
+    <Compile Include="..\Shared\Update\ReleaseChoice.cs" Link="Shared\Update\ReleaseChoice.cs" />
     <Compile Include="..\Shared\UpdateSwap\UpdateDisk.cs" Link="Shared\Update\UpdateDisk.cs" />
     <Compile Include="..\Shared\UpdateSwap\UpdateRules.cs" Link="Shared\Update\UpdateRules.cs" />
     <Compile Include="..\Shared\UpdateSwap\UpdateZip.cs" Link="Shared\Update\UpdateZip.cs" />

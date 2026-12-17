@@ -190,10 +190,11 @@ namespace IslandUI
             int n = drop.Options != null ? drop.Options.Length : 0;
             var args = new int[n];
             var tips = new string[n];
+            string[] combatTips = CombatTips;   // each segment its own stance's card
             for (int i = 0; i < n; i++)
             {
                 args[i] = CodeCombat + i;
-                tips[i] = i < CombatTips.Length ? CombatTips[i] : null;
+                tips[i] = i < combatTips.Length ? combatTips[i] : null;
             }
             if (drop.Refused)
             {

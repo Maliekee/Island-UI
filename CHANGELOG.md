@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.10
+
+The Fabrication Terminal fixed, machines opening in Island UI's windows, and an update that knows your game.
+
+- **The Fabrication Terminal shows recipes again.** With a terminal built, the crafting window on the beta came up empty. The terminal now stands for the benches inside it, so everything they make is there. The recipe card also docks flush with the window again on the beta's crafting screen.
+- **Crafting sorts into the game's own groups** — Facility, Weapon, Costume, Decoration, Food and the rest — with a switch beside the filter to see one group or the benches. Every group keeps its heading; an empty one says None.
+- **The recycling machine opens in Island UI's own window**, with its own mark on the dock and a green rim on what the machine will take.
+- **Ctrl+click moves items into and out of an open machine**, as it does with chests.
+- **The android capsule has its own panel.** Ctrl+click a red cell, or right-click it, and the part goes where its arrow points; putting a part into an occupied cell trades the two, never overwrites; the Assembly door wears its own tile.
+- **Richer tips for jobs:** a job's card shows its needs ticked against its area, and hovering a job — or choosing Set place — pins its buildings in the world, in the space you're in.
+- **The roster seats your partner with the story characters.**
+- **The update offer picks the release that fits your game**, and says when the one offered is untested on your version. A broken install can be repaired straight from the notice.
+- Fixes: dropping someone out of a container no longer leaves the game stuck in build mode; right-clicking an item the game has no use for leaves it where it is; a night's sleep in the moral ledger reads Sleep again, not Other.
+- Works on both the normal game and the beta. Tested on both: the normal game's current build and the beta's December 12 build.
+
+### Island Ex 0.2.7
+
+- The update offer picks the release that fits your game, like Island UI's.
+
 ## 0.9.9
 
 The fix for items lost in chests, and Island UI on both versions of the game.

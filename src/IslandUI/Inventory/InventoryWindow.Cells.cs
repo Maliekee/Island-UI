@@ -483,6 +483,10 @@ namespace IslandUI
             // now stays in the window.
             UI.FilterField reachFilter = UI.SlotFilter.Vicinity;
             bool searching = _bindingReach && reachFilter.Active;
+            // WHAT THE RECYCLER WILL TAKE: in a recycling machine, an item the
+            // game's rule recycles gets the green rim; the rest stay as they are.
+            // Only in the machine itself. The hover card says why (HoverCard).
+            bool recycleSort = !loadout && Recycler.Is(plate.Container);
             float cellBegan = Time.realtimeSinceStartup;
             for (int i = 0; i < plate.Cells.Count; i++)
             {
@@ -535,6 +539,7 @@ namespace IslandUI
                 // letter, and repaint several hundred of them to no visible effect.
                 int mark = !searching || !filled ? 0
                     : reachFilter.Matches(_mn, key) ? 1 : 2;
+                bool recycles = filled && recycleSort && !Recycler.Skips(_mn, key);
                 // ...and the skin: a pooled plate that changed windows with the
                 // same contents must still change its cells' material
                 int skinNow = leather ? (loadout ? 2 : 1) : vic ? 3 : 0;
@@ -556,6 +561,7 @@ namespace IslandUI
                 cell.DrewNew = fresh;
                 cell.DrewMark = mark;
                 cell.DrewSkin = skinNow;
+                cell.Device = false;   // a device's panel re-skins its own after (Device.cs)
                 _cellsBound++;
                 if (filled)
                 {
@@ -613,6 +619,7 @@ namespace IslandUI
                     VicinityCell(cell, true, filled, mark == 2);
                 }
                 PaintNewRim(cell, fresh);
+                PaintRecycleRim(cell, recycles);
                 if (!cell.Go.activeSelf)
                 {
                     cell.Go.SetActive(true);
@@ -654,6 +661,25 @@ namespace IslandUI
             if (cell.NewRim != null && cell.NewRim.gameObject.activeSelf != on)
             {
                 cell.NewRim.gameObject.SetActive(on);
+            }
+        }
+
+        // WHAT THE RECYCLER WILL TAKE: the new-item rim in green, on an item in a
+        // recycling machine that the game's rule recycles. Like the new mark, it
+        // is the first child: over the bed, under the icon and the other rims.
+        private static void PaintRecycleRim(CellView cell, bool on)
+        {
+            if (on && cell.RecycleRim == null)
+            {
+                cell.RecycleRim = Theme.KitImage(cell.Go.transform, "RecycleRim", "kit_inv_rim_recycle", 10,
+                    Color.white, stretch: true);
+                cell.RecycleRim.raycastTarget = false;
+                cell.RecycleRim.transform.SetAsFirstSibling();
+                Theme.Place(cell.RecycleRim, 0f, 0f, CellBox, CellBox);
+            }
+            if (cell.RecycleRim != null && cell.RecycleRim.gameObject.activeSelf != on)
+            {
+                cell.RecycleRim.gameObject.SetActive(on);
             }
         }
 

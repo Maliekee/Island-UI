@@ -47,6 +47,8 @@ namespace IslandUI
         // top). The row wants a hair of air above it.
         private const float SearchTopMargin = 2f;
         private const float CollapseAllW = 18f;     // expand/collapse-all toggle
+        private const float SwitchW = 26f;          // sections by bench | by group
+        private const float GroupMarkSize = 10f;    // a group heading's tab icon
         private const float HeaderGap = 3f;         // between header-row controls
         // Text sits this far inside its row. The tabs and the filter field get it
         // from their plates' padding; a section header has no plate, so it has to
@@ -122,8 +124,11 @@ namespace IslandUI
         {
             public string Header;     // non-null => header row
             public Sprite HeaderIcon; // bench icon beside the label
+            public bool HeaderMark;   // ...or a group's mark: a stencil, shown as it is
+            public int Count;         // header rows: the section's recipes, -1 = not shown
             public bool Collapsed;    // header rows: section folded shut
             public int[] Recipes;     // length = columns, -1 = empty cell
+            public string Note;       // a quiet line instead of recipes: an open group with none
         }
 
         // collapsed state per section label; survives rebuilds and reopens.
@@ -196,6 +201,9 @@ namespace IslandUI
         private static GameObject _collapseAllGo;             // expand/collapse-all pill
         private static UnityEngine.UI.Image _collapseAllPlate;
         private static UnityEngine.UI.Image _collapseAllArrow;
+        private static RectTransform _switch;                 // sections: by bench | by group
+        private static Image _switchLit, _switchBench, _switchGroups;
+        private static UI.KitTooltip _switchTip;
         private static TMPro.TextMeshProUGUI _noMatches;      // empty-state message
         private static int _matchCount;
         private static int _recipeTotal;   // every recipe in reach, before the words in the field
@@ -233,6 +241,7 @@ namespace IslandUI
             {
                 _maskGo.SetActive(false);
             }
+            ShowVanillaParts(false);
             // THE ORIGINAL FRAME STAYS ON. It used to be switched off so our
             // dark plate could be the menu surface; now the window is meant to look
             // like the game's, and the game's own panel Image is that look, at the
@@ -324,7 +333,9 @@ namespace IslandUI
             {
                 return;
             }
-            UI.SlotFilter.Attach(_shellRect, mn, UI.Slot.Inset, UI.Slot.Height - UI.Slot.PadTop, dark: true);
+            // the field ends short of the section switch as well as the pill
+            UI.SlotFilter.Attach(_shellRect, mn, UI.Slot.Inset, UI.Slot.Height - UI.Slot.PadTop, dark: true,
+                reserve: UI.Slot.PillReserve + SwitchW + HeaderGap);
         }
 
         // The shared search field lives inside our bar while the custom grid
@@ -372,8 +383,27 @@ namespace IslandUI
             }
         }
 
+        // THE GAME'S OWN CRAFTING CONTROLS the shell replaces, where the build has
+        // them: the beta's 0.6.0.5 rework added category tabs ("Panel",
+        // cateButton_00-05) and page buttons. Left on, the tabs stood out above
+        // the shell's top edge. Hidden while the shell is up, back for vanilla's.
+        private static readonly string[] VanillaPartNames = { "Panel", "BackButton", "NextButton" };
+        private static readonly List<GameObject> _vanillaParts = new List<GameObject>();
+
+        private static void ShowVanillaParts(bool on)
+        {
+            for (int i = 0; i < _vanillaParts.Count; i++)
+            {
+                if (_vanillaParts[i] != null && _vanillaParts[i].activeSelf != on)
+                {
+                    _vanillaParts[i].SetActive(on);
+                }
+            }
+        }
+
         internal static void OnVanillaOpen()
         {
+            ShowVanillaParts(true);
             // a bench menu takes the slot too
             InventoryWindow.CloseReach();
             if (_shell != null && _shell.activeSelf)
@@ -451,6 +481,15 @@ namespace IslandUI
                 }
             }
             _vanillaFrame = panel.GetComponent<Image>();
+            _vanillaParts.Clear();
+            foreach (string part in VanillaPartNames)
+            {
+                Transform t = panel.Find(part);
+                if (t != null)
+                {
+                    _vanillaParts.Add(t.gameObject);
+                }
+            }
 
             Canvas panelCanvas = mn.uiMN.craftPanel.GetComponentInParent<Canvas>();
             if (panelCanvas == null)
@@ -550,8 +589,9 @@ namespace IslandUI
             caArrowRect.pivot = new Vector2(0.5f, 0.5f);
             caArrowRect.anchoredPosition = Vector2.zero;
             caArrowRect.sizeDelta = new Vector2(8f, 8f);
+            BuildSwitch();
 
-            _noMatches = UI.Theme.MakeText(_content, "NoMatches",
+            _noMatches =UI.Theme.MakeText(_content, "NoMatches",
                 UI.Theme.FontBody, UI.Theme.InkDim, TMPro.TextAlignmentOptions.Center);
             var nmRect = (RectTransform)_noMatches.transform;
             nmRect.anchorMin = new Vector2(0f, 1f);
@@ -893,9 +933,15 @@ namespace IslandUI
                     w - UI.Slot.Inset - UI.Slot.BarW, gridTop, UI.Slot.BarW, gridH);
             }
             // the preview card docks right of the shell. It is a child of vanilla's
-            // panel and measures from that panel's top-left; the shell's top-left
-            // is the same point, so the shell's width is the card's x.
-            ItemCard.AlignTo(new Vector2(w + 6f, 8f));
+            // panel and measures from that panel's top-left, which is NOT the
+            // shell's: the beta's crafting rework (pages, categories) reshaped the
+            // panel, and the card rode up. So the shell's top-right is measured
+            // into the panel's own space, on any build.
+            var corners = new Vector3[4];
+            _shellRect.GetWorldCorners(corners);   // 1 top-left, 2 top-right
+            Vector3 topRight = panelRect.InverseTransformPoint(corners[2]);
+            Rect pr = panelRect.rect;
+            ItemCard.AlignTo(new Vector2(topRight.x - pr.xMin + 6f, topRight.y - pr.yMax));   // tops flush
 
             // the vanilla "Craft" bubble retires — the title lives INSIDE the
             // plate now (the shared header language); OnVanillaOpen restores the bubble
@@ -925,7 +971,11 @@ namespace IslandUI
             CraftInfo[] recipes = mn.craftMN.craftData[0].craftInfo;
             int columns = Mathf.Max(1, _poolColumns);
             bool grouped = Settings.GroupRecipesBy.Value != Settings.RecipeGrouping.None;
+            // the game's groups are counted on their headings (the mockup's D)
+            bool counted = Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.GameGroup;
             string currentGroup = null;
+            int headerRow = -1;
+            int nextGroup = 0;   // the game's groups: the next one not yet headed
             var buffer = new List<int>(columns);
 
             for (int i = 0; i < recipes.Length && i < inv.craftCount; i++)
@@ -945,13 +995,26 @@ namespace IslandUI
                     if (group != currentGroup)
                     {
                         FlushRow(buffer, columns);
+                        if (counted)
+                        {
+                            nextGroup = EmptyGroupsUpTo((int)CraftGroups.Of(mn, recipes[i]), nextGroup, columns);
+                        }
+                        headerRow = Rows.Count;
                         Rows.Add(new RowDef
                         {
                             Header = group,
                             HeaderIcon = HeaderIconOf(mn, recipes[i]),
+                            HeaderMark = counted,
+                            Count = counted ? 0 : -1,
                             Collapsed = IsCollapsed(group),
                         });
                         currentGroup = group;
+                    }
+                    if (counted)
+                    {
+                        RowDef head = Rows[headerRow];
+                        head.Count++;
+                        Rows[headerRow] = head;
                     }
                     if (IsCollapsed(currentGroup))
                     {
@@ -967,8 +1030,44 @@ namespace IslandUI
                 }
             }
             FlushRow(buffer, columns);
+            if (counted)
+            {
+                EmptyGroupsUpTo(CraftGroups.Count, nextGroup, columns);
+            }
             _recipeTotal = _filter.Active ? CountInReach(inv, mn) : _matchCount;
             UpdateCollapseAllArrow();
+            UpdateSwitch();
+        }
+
+        // The game's groups keep every heading, an empty one too (count 0, and a quiet
+        // "none" when it is open), so the index never changes shape under a search.
+        // Heads the groups from `from` up to (not including) `upTo`; returns the next.
+        private static int EmptyGroupsUpTo(int upTo, int from, int columns)
+        {
+            for (int g = from; g < upTo && g < CraftGroups.Count; g++)
+            {
+                var group = (CraftGroups.Group)g;
+                string label = CraftGroups.Label(group);
+                bool collapsed = IsCollapsed(label);
+                Rows.Add(new RowDef
+                {
+                    Header = label,
+                    HeaderIcon = CraftGroups.Mark(group),
+                    HeaderMark = true,
+                    Count = 0,
+                    Collapsed = collapsed,
+                });
+                if (!collapsed)
+                {
+                    var none = new int[columns];
+                    for (int c = 0; c < columns; c++)
+                    {
+                        none[c] = -1;
+                    }
+                    Rows.Add(new RowDef { Note = Shared.Loc.Get("craft.group.none", "None"), Recipes = none });
+                }
+            }
+            return Mathf.Max(from, upTo + 1);
         }
 
         // The innate menu's recipes before the search projected them, counted by
@@ -1170,6 +1269,118 @@ namespace IslandUI
                 Quaternion.Euler(0f, 0f, anyExpanded ? 0f : 90f);
         }
 
+        // THE SECTION SWITCH, between the filter and the collapse-all pill: the
+        // list's headings are the benches (where a recipe is made) or the game's
+        // own recipe groups (CraftGroups), the tabs the game's window has and this
+        // one hides. With the headings folded, the groups are an index. The choice
+        // is GroupRecipesBy, kept in the config like the window's other view
+        // settings; ItemType or None, set there by hand, light neither half.
+        private static void BuildSwitch()
+        {
+            var go = Owned.New("SectionSwitch");
+            go.transform.SetParent(_header, false);
+            _switch = (RectTransform)go.transform;
+            _switch.anchorMin = new Vector2(1f, 1f);
+            _switch.anchorMax = new Vector2(1f, 1f);
+            _switch.pivot = new Vector2(1f, 1f);
+            _switch.anchoredPosition = new Vector2(-(CollapseAllW + HeaderGap), 0f);
+            _switch.sizeDelta = new Vector2(SwitchW, UI.Slot.HeaderH);
+            var litGo = Owned.New("Lit");
+            litGo.transform.SetParent(_switch, false);
+            _switchLit = litGo.AddComponent<Image>();
+            _switchLit.raycastTarget = false;
+            _switchLit.color = UI.Blueprint.Ink;
+            Image frame = UI.Theme.KitImage(_switch, "Frame", "kit_bp_box", 6, UI.Blueprint.Ink);
+            Stretch(frame.rectTransform);
+            _switchBench = SwitchGlyph("Bench", "kit_bp_bench", 0.25f);
+            _switchGroups = SwitchGlyph("Groups", "kit_bp_index", 0.75f);
+            UpdateSwitch();
+        }
+
+        private static Image SwitchGlyph(string name, string sprite, float x)
+        {
+            Image glyph = UI.Theme.KitImage(_switch, name, sprite, 0, UI.Blueprint.Ink);
+            RectTransform rect = glyph.rectTransform;
+            rect.anchorMin = new Vector2(x, 0.5f);
+            rect.anchorMax = new Vector2(x, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(9f, 9f);
+            return glyph;
+        }
+
+        private static void UpdateSwitch()
+        {
+            if (_switch == null)
+            {
+                return;
+            }
+            Settings.RecipeGrouping mode = Settings.GroupRecipesBy.Value;
+            bool bench = mode == Settings.RecipeGrouping.SourceBench;
+            bool groups = mode == Settings.RecipeGrouping.GameGroup;
+            _switchLit.enabled = bench || groups;
+            RectTransform lit = _switchLit.rectTransform;
+            lit.anchorMin = new Vector2(groups ? 0.5f : 0f, 0f);
+            lit.anchorMax = new Vector2(groups ? 1f : 0.5f, 1f);
+            lit.offsetMin = Vector2.zero;
+            lit.offsetMax = Vector2.zero;
+            _switchBench.color = bench ? UI.Blueprint.Ground : UI.Blueprint.Ink;
+            _switchGroups.color = groups ? UI.Blueprint.Ground : UI.Blueprint.Ink;
+        }
+
+        private static void SetSections(Settings.RecipeGrouping mode)
+        {
+            if (Settings.GroupRecipesBy.Value == mode)
+            {
+                return;
+            }
+            // SettingChanged drops the open's unchanged-list cache; the refill
+            // re-sorts the list (AggregatedCrafting.ApplyGrouping) and rebuilds it
+            Settings.GroupRecipesBy.Value = mode;
+            _scroll = 0f;
+            UpdateSwitch();
+            AggregatedCrafting.Refill(_inv);
+        }
+
+        private static int _switchTipGeneration = -1;
+        private static string _tipByBench, _tipByGroup;
+
+        // the switch's hover and press; true while the pointer is over it
+        private static bool TickSwitch(Camera cam)
+        {
+            string tip = null;
+            if (_switch != null && _switch.gameObject.activeInHierarchy
+                && RectTransformUtility.ScreenPointToLocalPointInRectangle(_switch, Input.mousePosition, cam, out Vector2 local)
+                && _switch.rect.Contains(local))
+            {
+                bool groups = local.x > _switch.rect.center.x;
+                if (_switchTipGeneration != Shared.Loc.Generation)
+                {
+                    _switchTipGeneration = Shared.Loc.Generation;
+                    _tipByBench = UI.TipCard.Titled(Shared.Loc.Get("craft.sections.by_bench", "Sections by bench"))
+                        .Paragraph(Shared.Loc.Get("craft.sections.by_bench_tip",
+                            "Each recipe under where it is made: by hand, then every bench and crafter in reach."));
+                    _tipByGroup = UI.TipCard.Titled(Shared.Loc.Get("craft.sections.by_group", "Sections by group"))
+                        .Paragraph(Shared.Loc.Get("craft.sections.by_group_tip",
+                            "Each recipe under the game's own group: Facility, Weapon, Costume, Decoration, Food or Other."));
+                }
+                tip = groups ? _tipByGroup : _tipByBench;
+                if (Input.GetMouseButtonDown(0))
+                {
+                    SetSections(groups ? Settings.RecipeGrouping.GameGroup : Settings.RecipeGrouping.SourceBench);
+                }
+            }
+            if (tip != null && _switchTip == null && _shellRect != null)
+            {
+                _switchTip = UI.KitTooltip.Create((RectTransform)_shellRect.parent);
+            }
+            if (_switchTip != null)
+            {
+                _switchTip.Tick(tip, cam);
+            }
+            return tip != null;
+        }
+
         // The vanilla title bubble is the panel child whose rect pokes ABOVE the
         // panel's top edge (everything else lives inside); ours are excluded.
         private static bool _titleDumped;
@@ -1213,8 +1424,13 @@ namespace IslandUI
 
         // The section's bench item sprite, like the detail card's Bench row.
         // Innate ("Basic"), NPC crafters and ItemType groupings have no bench item.
+        // The game's groups have their tab icons (CraftGroups.Mark).
         private static Sprite HeaderIconOf(ManagersScript mn, CraftInfo recipe)
         {
+            if (Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.GameGroup)
+            {
+                return CraftGroups.Mark(CraftGroups.Of(mn, recipe));
+            }
             if (Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.ItemType
                 || !AggregatedCrafting.SourceOf.TryGetValue(recipe, out int panelID)
                 || panelID == 0)
@@ -1251,15 +1467,43 @@ namespace IslandUI
             {
                 float y = -((row - _scroll) * CellPitch + CellHalf + GridTop);
                 RowDef def = Rows[row];
+                if (def.Note != null)
+                {
+                    if (headerCursor < _headers.Length)
+                    {
+                        HeaderView note = _headers[headerCursor++];
+                        SheetHeader(note, "", false);
+                        note.Label.text = "<color=" + DimHex + ">" + def.Note + "</color>";
+                        note.Label.margin = new Vector4(RowTextInset, 0f, 0f, 0f);
+                        note.Icon.enabled = false;
+                        note.Arrow.enabled = false;
+                        note.Rule.enabled = false;
+                        note.Under.enabled = false;
+                        note.Rect.anchoredPosition = new Vector2(0f, y);
+                        if (!note.Go.activeSelf)
+                        {
+                            note.Go.SetActive(true);
+                        }
+                    }
+                    continue;
+                }
                 if (def.Header != null)
                 {
                     if (headerCursor < _headers.Length)
                     {
                         HeaderView header = _headers[headerCursor++];
+                        header.Arrow.enabled = true;
+                        if (header.Rule != null)
+                        {
+                            header.Rule.enabled = true;
+                            header.Under.enabled = true;
+                        }
                         header.Label.text = def.Header;
                         bool hasIcon = def.HeaderIcon != null;
                         header.Icon.enabled = hasIcon;
                         header.Icon.sprite = def.HeaderIcon;
+                        float iconSize = def.HeaderMark ? GroupMarkSize : UI.Theme.SectionIconSize;
+                        header.Icon.rectTransform.sizeDelta = new Vector2(iconSize, iconSize);
                         // ▼ open, ▶ collapsed (down-triangle rotated +90°)
                         header.Arrow.rectTransform.localRotation =
                             Quaternion.Euler(0f, 0f, def.Collapsed ? 90f : 0f);
@@ -1273,7 +1517,7 @@ namespace IslandUI
                         // once, which is why it read as a wobble rather than a
                         // margin.
                         header.Rect.anchoredPosition = new Vector2(0f, y);
-                        SheetHeader(header, def.Header, hasIcon);
+                        SheetHeader(header, def.Header, hasIcon, def.HeaderMark, def.Count);
                         if (!header.Go.activeSelf)
                         {
                             header.Go.SetActive(true);
@@ -1480,6 +1724,10 @@ namespace IslandUI
             }
             if (!Active)
             {
+                if (_switchTip != null && _switchTip.Visible)
+                {
+                    _switchTip.Hide();
+                }
                 if (_hoverRecipe != -1)
                 {
                     _hoverRecipe = -1;
@@ -1513,6 +1761,10 @@ namespace IslandUI
             }
             if (Input.GetMouseButtonDown(0)
                 && _filter.HandleClick(Input.mousePosition, cam))
+            {
+                return;
+            }
+            if (TickSwitch(cam) && Input.GetMouseButtonDown(0))
             {
                 return;
             }

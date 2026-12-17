@@ -81,6 +81,18 @@ namespace IslandUI
                 || f == ContainerPolicy.Family.Ground;
         }
 
+        // A MACHINE YOU HAVE OPEN (a viewed rack: the cutting machine, the capsule, a
+        // body rack, a show case): Ctrl+click moves into and out of it as with a
+        // chest while it is your target, as the game lets you drag. Never a sweep's
+        // destination, and its rows in the vicinity are left alone, since only the
+        // open one has the game's checks watching.
+        private static bool CtrlMovesMachine(Plate plate)
+        {
+            // the recycling machine too: a bag, filled by hand while it is open
+            return plate != null && plate.Column == CharacterColumn
+                && (ContainerPolicy.IsViewedRack(plate.Container) || Recycler.Is(plate.Container));
+        }
+
         // `slot` is the item the route is for: only a seed goes to a planter.
         private static MoveRoute RouteFrom(Plate plate, ItemSlot slot)
         {
@@ -91,7 +103,7 @@ namespace IslandUI
             if (!WearsFavourites(plate))
             {
                 return (plate.Column == CharacterColumn || plate.Column == ReachColumn)
-                    && (CtrlMoves(plate.Container) || ContainerPolicy.IsPlanter(plate.Container)
+                    && (CtrlMoves(plate.Container) || CtrlMovesMachine(plate) || ContainerPolicy.IsPlanter(plate.Container)
                         || ContainerPolicy.IsCoop(plate.Container)) ? ToYoursRoute : null;
             }
             Plate planter = slot != null && slot.toolType == ItemData.ToolType.Plant ? TargetPlanter() : null;
@@ -188,7 +200,8 @@ namespace IslandUI
             for (int p = 0; p < _platesUsed; p++)
             {
                 Plate plate = Plates[p];
-                if (plate.Column == CharacterColumn && !plate.IsLoadout && CtrlMoves(plate.Container)
+                if (plate.Column == CharacterColumn && !plate.IsLoadout
+                    && (CtrlMoves(plate.Container) || CtrlMovesMachine(plate))
                     && plate.Window.Go.activeInHierarchy)
                 {
                     return plate;
@@ -384,6 +397,7 @@ namespace IslandUI
                 {
                     inv.SlotToSlot(slot, inv.hoverSlot);
                 }
+                HeldOrigin.From(inv, slot);
                 ReportWrite(plate, slot);
                 inv.ItemDrop(inv.hoverSlot);
                 NormalizeHover();
@@ -425,7 +439,37 @@ namespace IslandUI
                 }
                 InventorySlot into = route.Into;
                 ItemSlot[] intoSlots = VanillaContainerUI.LiveSlots(inv, into);
-                moved = MoveSome(inv, slot, count, part => MoveStack(inv, part, intoSlots, intoSlots.Length, false, out _));
+                // a machine held without the game's panel has no poll to run its
+                // check: run it for the cells that changed, once each
+                bool unwatched = ContainerPolicy.IsViewedRack(into) && ReferenceEquals(intoSlots, into.slots);
+                string[] before = unwatched ? KeysOf(intoSlots) : null;
+                if (Device.Of(into) == Device.Kind.Capsule)
+                {
+                    // A DEVICE TAKES A PART WHERE IT GOES (Device.cs): the capsule's
+                    // own cell for it, never the first free one; a swap gives back
+                    // what was there, to the cell the part left
+                    int cellAt = CapsuleCtrlInto(inv, slot, into, intoSlots);
+                    if (cellAt == -2)
+                    {
+                        Refuse(16);   // vanilla's "cannot carry any more"
+                        return;
+                    }
+                    moved = cellAt >= 0 ? 1 : 0;
+                }
+                else
+                {
+                    moved = MoveSome(inv, slot, count, part => MoveStack(inv, part, intoSlots, intoSlots.Length, false, out _));
+                }
+                if (unwatched)
+                {
+                    for (int i = 0; i < intoSlots.Length; i++)
+                    {
+                        if (intoSlots[i] != null && intoSlots[i].itemKey != before[i])
+                        {
+                            ContainerPolicy.AfterWrite(_mn, into, i);
+                        }
+                    }
+                }
             }
             else if (route.ToReach)
             {
@@ -456,6 +500,16 @@ namespace IslandUI
             ReportWrite(plate, slot);
             Plugin.Log.LogInfo($"Ctrl+click: {key} x{moved} of {count} to {route.Name}");
             AfterCtrlMove();
+        }
+
+        private static string[] KeysOf(ItemSlot[] slots)
+        {
+            var keys = new string[slots.Length];
+            for (int i = 0; i < slots.Length; i++)
+            {
+                keys[i] = slots[i] != null ? slots[i].itemKey : null;
+            }
+            return keys;
         }
 
         // Refused rather than done, and it says so: a silent no-op reads as a bug.

@@ -145,12 +145,10 @@ namespace IslandUI
         // here, unlike in bulk moves, because it already implements merge, swap
         // and overflow against the hover slot and calls CarryWeightCheck.
         //
-        // Caveat, deliberate for now: SlotToSlot records originSlotID from the
-        // source slot, and container slots all carry slotID 0 (recon §7.1). So an
-        // item grabbed from a container and then dropped onto the WORLD takes the
-        // "return to slot 0" branch rather than a clean drop. Nothing is lost -
-        // SlotToSlot swaps rather than overwrites - but it is the known rough edge
-        // of this pass.
+        // SlotToSlot records originSlotID from the source's slotID, and container
+        // slots all carry 0 (recon §7.1): every grab and every trading place tells
+        // the game where the hand's item really came from (HeldOrigin), or a person
+        // dropped onto the world would go "back" into the Shared Bag's first cell.
         private static void LeftClick(CellView cell)
         {
             ItemSlot slot = cell.Slot;
@@ -177,6 +175,7 @@ namespace IslandUI
                     return;
                 }
                 inv.SlotToSlot(slot, inv.hoverSlot);
+                HeldOrigin.From(inv, slot);
                 // lifted off the ground, the item's object is destroyed (ReportWrite)
                 // and this pooled cell goes to another item: nothing to return to but
                 // the ground itself (ReturnHeldToSource)
@@ -210,7 +209,7 @@ namespace IslandUI
                 }
                 else
                 {
-                    inv.SlotToSlot(inv.hoverSlot, slot);
+                    HeldOrigin.Place(inv, slot);
                 }
             }
             // BOTH branches, and the grab is the one that shows: taking a captive
@@ -255,6 +254,7 @@ namespace IslandUI
                 // moves it into the hand and clears the real entry in one step.
                 _mn.randChar.UnEquip(owner, worn);
                 inv.SlotToSlot(worn, inv.hoverSlot);
+                HeldOrigin.From(inv, worn);
                 _mn.randChar.EquipEffectCheck(owner, equipId);
                 inv.EquipSlotLoad();
                 _mn.uiMN.StatusChange(owner);
@@ -377,6 +377,7 @@ namespace IslandUI
                     return;
                 }
                 inv.SlotToSlotSplit(slot, inv.hoverSlot, Mathf.Clamp(n, 1, slot.stack - 1));
+                HeldOrigin.From(inv, slot);
                 // a part of an item on the ground goes back to the ground, not to a
                 // cell a rescan may have handed to another item (GroundPiles)
                 bool ground = plate != null && GroundPiles.Is(plate.Container);
@@ -444,7 +445,7 @@ namespace IslandUI
                 _mn.randChar.EquipItem(plate.Owner, inv.hoverSlot);
                 return;
             }
-            inv.SlotToSlot(inv.hoverSlot, cell.Slot);
+            HeldOrigin.Place(inv, cell.Slot);
         }
 
         private static bool LiftedFromLoadout()
@@ -737,6 +738,14 @@ namespace IslandUI
         {
             if (cell == null || slot == null)
             {
+                return;
+            }
+            // a red capsule cell: where its Ctrl+click sends the part, said with or
+            // without Ctrl, as an empty cell says its click
+            string fix = CapsuleFixWords(cell);
+            if (fix != null)
+            {
+                CursorBadge.Show(fix, HudGlyphs.Get("move"));
                 return;
             }
             // the same question the click asks (ClickMap), so the badge cannot

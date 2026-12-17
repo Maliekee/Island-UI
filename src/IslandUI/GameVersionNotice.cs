@@ -28,8 +28,10 @@ namespace IslandUI
     //             The stronger notice, and it cannot be dismissed. It covers Island Ex and Island AI
     //             too, read from the BepInEx log their census writes to, so neither needs to know
     //             about this plate.
-    // Both carry the badge menu's own Check for updates line when the update can take one
-    // (ModUpdate.CheckLine): a press opens the usual check, nothing is fetched by itself.
+    // Untested carries the badge menu's own Check for updates line when the update can take one
+    // (ModUpdate.CheckLine); failed carries the repair instead (ModUpdate.RepairLine), which
+    // offers the release made for this build, newer or older. A press opens the window, nothing
+    // is fetched by itself.
     //
     // Only while Island UI runs: switched off, it patches nothing and draws only its icon.
     internal static class GameVersionNotice
@@ -37,6 +39,7 @@ namespace IslandUI
         private const string PlateName = "IslandGameVersionNotice";
         private const string TestedResource = "IslandUI.tested-game-builds.txt";
         private const float Width = 620f;
+        private const float Gap = 14f;          // air between the plate and what stands left of it
 
         // the badge tip's dress (Shared/TitleBadge.cs), and a stripe that says which notice
         private static readonly Color32 Ink = new Color32(0x28, 0x1A, 0x10, 0xFF);
@@ -385,8 +388,8 @@ namespace IslandUI
                     names.Add(Shared.Loc.Plural("gamever.failed_part", "{1}: {0} part", "{1}: {0} parts", line.Failed, line.Mod));
                 }
                 heading = Shared.Loc.Get("gamever.failed_title", "Some parts did not load on this version of the game");
-                body = Shared.Loc.Get("gamever.failed_body",
-                    "{0}. Those parts are not working; everything else is. A newer version of the mod may fit this game.",
+                body = Shared.Loc.Get("gamever.failed_body_other",
+                    "{0}. Those parts are not working; everything else is. Another version of the mod may fit this game.",
                     string.Join(Shared.Loc.Separator, names.ToArray()));
             }
             else
@@ -402,16 +405,20 @@ namespace IslandUI
             }
 
             // inside the row, right of the last icon whatever number of mods is there, and out of
-            // its layout; the badge menus open upward from the icons, so they never cover it
+            // its layout. The badge menus open upward from the icons and run to the right, over
+            // where the plate stands: neither covers the other, so the plate steps aside while a
+            // menu is open (Keeper). First in the row, so an icon's tip is drawn over it.
             Transform row = canvas.GetChild(IndexOfRow(canvas));
             _plate = new GameObject(PlateName, typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup),
                 typeof(ContentSizeFitter), typeof(LayoutElement));
             _plate.GetComponent<LayoutElement>().ignoreLayout = true;
             var rect = (RectTransform)_plate.transform;
             rect.SetParent(row, false);
+            rect.SetAsFirstSibling();
             rect.anchorMin = rect.anchorMax = new Vector2(1f, 0f);
             rect.pivot = Vector2.zero;
-            rect.anchoredPosition = new Vector2(14f, 0f);
+            rect.anchoredPosition = new Vector2(Gap, 0f);
+            _plate.AddComponent<Keeper>();
             Image rim = _plate.GetComponent<Image>();
             rim.color = Ink;
             rim.raycastTarget = false;
@@ -448,8 +455,10 @@ namespace IslandUI
             Label(paper.transform, heading, failed || freeMode ? Coral : Wheat, 19);
             Label(paper.transform, body, Cream, 17);
 
+            // a part that did not load gets the repair, which finds the release made for this
+            // build, up or down; it covers what Check for updates would find, so only it is shown
             var buttons = new List<Shared.TitleBadge.Item>();
-            Shared.TitleBadge.Item check = Shared.ModUpdate.CheckLine();
+            Shared.TitleBadge.Item check = failed ? Shared.ModUpdate.RepairLine() : Shared.ModUpdate.CheckLine();
             if (check != null)
             {
                 buttons.Add(check);
@@ -472,6 +481,81 @@ namespace IslandUI
                     ButtonFor(bar.transform, item);
                 }
             }
+        }
+
+        // Keeps the plate in step with the badges. An update staged, cancelled or a way back
+        // chosen changes what the menus offer, and every mod's copy of the badge says so with
+        // TitleBadge.RefreshAll, a message by name to everything on the row's canvas: the plate
+        // hears it too and draws itself again, its buttons read from the same ModUpdate lines the
+        // menu reads. And while any mod's menu is open, the plate stands right of it.
+        private sealed class Keeper : MonoBehaviour
+        {
+            private bool _redraw;
+            private RectTransform _menu;
+
+            private void RefreshBadge()
+            {
+                _redraw = true;
+            }
+
+            private void LateUpdate()
+            {
+                try
+                {
+                    if (_redraw)
+                    {
+                        _redraw = false;
+                        Draw();             // a new plate with its own Keeper; this one goes
+                        return;
+                    }
+                    StepAside();
+                }
+                catch (Exception e)
+                {
+                    enabled = false;
+                    Plugin.Log.LogWarning("Game build notice: " + e.Message);
+                }
+            }
+
+            private void StepAside()
+            {
+                var rect = (RectTransform)transform;
+                var row = (RectTransform)rect.parent;
+                RectTransform menu = OpenMenu(row);
+                float x = Gap;
+                if (menu != null)
+                {
+                    if (menu != _menu)
+                    {
+                        // sized at once, or the first frame of a new menu would find it empty
+                        LayoutRebuilder.ForceRebuildLayoutImmediate(menu);
+                    }
+                    var corners = new Vector3[4];
+                    menu.GetWorldCorners(corners);
+                    float right = row.InverseTransformPoint(corners[2]).x;
+                    x = Mathf.Max(Gap, right - row.rect.xMax + Gap);
+                }
+                _menu = menu;
+                if (!Mathf.Approximately(rect.anchoredPosition.x, x))
+                {
+                    rect.anchoredPosition = new Vector2(x, 0f);
+                }
+            }
+        }
+
+        // the badge menu open now, whichever mod's copy of the badge opened it: each hangs it on
+        // its own icon, under the one name they share
+        private static RectTransform OpenMenu(Transform row)
+        {
+            for (int i = 0; i < row.childCount; i++)
+            {
+                Transform menu = row.GetChild(i).Find(Shared.TitleBadge.MenuName);
+                if (menu != null)
+                {
+                    return (RectTransform)menu;
+                }
+            }
+            return null;
         }
 
         // the row is the canvas child with the layout group; a menu's blocker may sit before it

@@ -1031,12 +1031,13 @@ namespace IslandUI
         // A container whose dock offers nothing else keeps its own door, which
         // starts open; every other door is the other kind's (SeedDoor, §6.37).
         // A thing's door wears a chest (ActRow), a person's the backpack.
-        private static ActRow.Slot BagDoor(string label, bool far, string caption = null, bool container = false, bool thing = false)
+        private static ActRow.Slot BagDoor(string label, bool far, string caption = null, bool container = false, bool thing = false,
+            string look = null)
         {
             SeedDoor(container);
             return new ActRow.Slot
             {
-                Name = thing ? "chest" : "bag",
+                Name = look ?? (thing ? "chest" : "bag"),
                 Label = label,
                 Caption = caption,
                 Icon = HudGlyphs.Get(thing ? "vicinity" : "bag"),
@@ -1455,6 +1456,11 @@ namespace IslandUI
             if (hotSlot != null && hotSlot.Auto != null)
             {
                 tip = (hotSlot.Live && !hotSlot.Faded ? "<b>" + hotSlot.Label + "</b>" : tip) + "\n" + hotSlot.Auto.Tip;
+            }
+            // Recycle says what it takes, and that it runs by itself twice a day
+            if (hotSlot != null && hotSlot.Live && !hotSlot.Faded && hotSlot.Name == "act" + Recycler.ActState)
+            {
+                tip = Recycler.ActTip(hotSlot.Label);
             }
             // Set place says what a press does, as its button on Orders does
             if (hotSlot != null && hotSlot.Name == UnitPlace)

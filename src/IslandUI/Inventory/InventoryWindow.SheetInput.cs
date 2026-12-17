@@ -76,10 +76,9 @@ namespace IslandUI
                             rect.TransformPoint(new Vector3(rect.rect.xMin + r.xMin, rect.rect.yMax - r.yMin, 0f)));
                         Vector2 b = RectTransformUtility.WorldToScreenPoint(cam,
                             rect.TransformPoint(new Vector3(rect.rect.xMin + r.xMax, rect.rect.yMax - r.yMax, 0f)));
-                        int cut = tip.IndexOf('\n');
                         sb.Append((int)a.x).Append(',').Append(Screen.height - (int)a.y).Append(" - ")
                             .Append((int)b.x).Append(',').Append(Screen.height - (int)b.y).Append(": ")
-                            .Append(cut > 0 ? tip.Substring(0, cut) : tip).Append('\n');
+                            .Append(TipCard.Headline(tip)).Append('\n');
                     }
                 }
             }

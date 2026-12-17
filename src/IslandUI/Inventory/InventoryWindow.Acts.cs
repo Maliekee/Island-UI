@@ -237,6 +237,65 @@ namespace IslandUI
             return "mirrorsLive=" + VanillaContainerUI.MirrorsLive(inv) + " own: " + ChestHolds(_probeChest);
         }
 
+        // harness: the nearest capsule's cells as the game sees them (real and, while
+        // the game's panel has it, the mirror), what each fits, and the hologram
+        internal static string CapsuleRefreshProbe()
+        {
+            _capsuleRefresh = true;
+            try { return CapsuleProbe(); } finally { _capsuleRefresh = false; }
+        }
+
+        private static bool _capsuleRefresh;
+
+        internal static string CapsuleProbe()
+        {
+            InventoryManager inv = _mn != null ? _mn.inventory : null;
+            PlayerMove p = _mn != null && _mn.gameMN != null ? _mn.gameMN.pMove : null;
+            if (inv == null || p == null)
+            {
+                return "no game";
+            }
+            InventorySlot cap = null;
+            float best = float.MaxValue;
+            foreach (InventorySlot c in Object.FindObjectsOfType<InventorySlot>())
+            {
+                if (c.type != InventorySlot.Type.Capsule) continue;
+                float d = (c.transform.position - p.transform.position).sqrMagnitude;
+                if (d < best) { best = d; cap = c; }
+            }
+            if (cap == null)
+            {
+                return "no capsule";
+            }
+            if (_capsuleRefresh)
+            {
+                inv.StartCoroutine(_mn.gameMN.CapsuleCheck(cap));   // the game's own refresh
+            }
+            var sb = new System.Text.StringBuilder();
+            bool open = ReferenceEquals(inv.tmpSubInventory, cap);
+            sb.Append("open=").Append(open).Append(" subActive=").Append(inv.subInventory != null && inv.subInventory.activeSelf)
+                .Append(" mirrorsLive=").Append(VanillaContainerUI.MirrorsLive(inv))
+                .Append(" target=").Append(_target != null ? _target.GetType().Name : "-");
+            Transform pos = cap.transform.Find("pos");
+            sb.Append(" holo=").Append(pos != null ? pos.childCount.ToString() : "nopos");
+            for (int i = 0; i < cap.slots.Length; i++)
+            {
+                ItemSlot real = cap.slots[i];
+                ItemSlot cur = inv.GetCurrentItemSlot(cap, i);
+                sb.Append(" | ").Append(i).Append(':').Append(string.IsNullOrEmpty(real.itemKey) ? "-" : real.itemKey)
+                    .Append(real.common != null ? "(" + real.common.charaName + ")" : "");
+                if (!ReferenceEquals(cur, real))
+                {
+                    sb.Append(" cur=").Append(string.IsNullOrEmpty(cur.itemKey) ? "-" : cur.itemKey)
+                        .Append(cur.common != null ? "(" + cur.common.charaName + ")" : "");
+                }
+                bool fits = cur.common != null ? _mn.gameMN.CyborgPartsMatching(cur.common, i)
+                    : _mn.gameMN.CyborgPartsMatching(null, i, cur.itemKey ?? "");
+                sb.Append(fits ? " fits" : "");
+            }
+            return sb.ToString();
+        }
+
         internal static string ChestCloseProbe()
         {
             InventoryManager inv = _mn != null ? _mn.inventory : null;
@@ -496,7 +555,9 @@ namespace IslandUI
             // bulk moves, so storage only: the poultry farm's grid looks like a
             // chest's and is not one
             InventorySlot chest = prop.GetComponent<InventorySlot>();
-            if (chest == null || !ContainerPolicy.BulkSafe(chest))
+            // ...and the recycling machine, whose own panel has the three: its
+            // window's are moves against the one machine you opened, never a sweep
+            if (chest == null || !(ContainerPolicy.BulkSafe(chest) || Recycler.Is(chest)))
             {
                 return false;
             }
@@ -539,6 +600,16 @@ namespace IslandUI
                         _nextRefresh = 0f;
                         break;
                     }
+                }
+                // Recycle: vanilla's button would run it too, but behind a test of
+                // its own panel's target; ours calls the same RecycleMachineNow on
+                // the machine in focus, and redraws what it made at once
+                else if (state == Recycler.ActState && Recycler.Is(pen) && VanillaContainerUI.IsPlainStorage(pen))
+                {
+                    if (!ReferenceEquals(Focus(), pen)) { return; }
+                    Recycler.Press(_mn, pen);
+                    _forceRefresh = true;
+                    _nextRefresh = 0f;
                 }
                 else { PropVerbs.Press(live[i]); }
                 return;

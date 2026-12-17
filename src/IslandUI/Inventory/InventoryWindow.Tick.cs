@@ -139,6 +139,7 @@ namespace IslandUI
             }
             NormalizeHover();
             TickPlaceFactors();   // the Set place pointer's factors, after vanilla moved its point
+            TickJobPins();        // the buildings a hovered job needs (JobNeeds.cs)
             TickPropCircle(_mn);  // a well's or food box's reach while it is the target (Forgejo #182)
             ProbeFlash();
         }
@@ -515,6 +516,11 @@ namespace IslandUI
             {
                 return;
             }
+            // a device's panel: its close, Connect, the picker, a part let go on its glass
+            if (TickDevice(cam))
+            {
+                return;
+            }
             Plate closeHot = TickCloseChips(cam);
             CellView hoveredCell = closeHot != null ? null : HitCell(cam);
             _leatherHover = hoveredCell;
@@ -574,7 +580,8 @@ namespace IslandUI
             }
             if (Input.GetMouseButtonUp(1))
             {
-                if (hoveredCell != null && ReferenceEquals(hoveredCell, _pressedCellRight))
+                // a capsule part with its own cell free to take it goes there; else the ordinary use
+                if (hoveredCell != null && ReferenceEquals(hoveredCell, _pressedCellRight) && !CapsuleRightFix(hoveredCell))
                 {
                     RightClick(hoveredCell);
                 }
@@ -601,7 +608,7 @@ namespace IslandUI
                     {
                         LeftClick(hoveredCell);
                     }
-                    else
+                    else if (!DeviceDropHeld(cam))   // on a device's panel: to its own cell
                     {
                         DropHeldIntoWorld();
                     }
@@ -611,7 +618,12 @@ namespace IslandUI
                     Plate pressedOn = PlateOf(hoveredCell);
                     ClickMap.Verb verb = ClickMap.ForCell(hoveredSlot, HandEmpty(), WearsFavourites(pressedOn),
                         pressedOn != null && pressedOn.IsLoadout, MoveKind(pressedOn, hoveredSlot));
-                    if (verb == ClickMap.Verb.Split)
+                    // Ctrl on a capsule cell holding what is not its own: to its own cell
+                    if (ClickMap.Ctrl && CapsuleCtrlFix(hoveredCell))
+                    {
+                        // done: put in place, or refused and said why
+                    }
+                    else if (verb == ClickMap.Verb.Split)
                     {
                         OpenSplit(hoveredCell, hoveredSlot);
                     }
@@ -623,7 +635,7 @@ namespace IslandUI
                     {
                         FavouriteRules.Refuse();   // a favourite stays in your bags
                     }
-                    else
+                    else if (!DevicePick(hoveredCell))   // a device's empty cell: what fits it
                     {
                         LeftClick(hoveredCell);
                     }
@@ -826,6 +838,12 @@ namespace IslandUI
                     }
                     float cx = plate.CellLeft + (i % plate.Cols) * CellPitch;
                     float cy = plate.CellTop + (i / plate.Cols) * CellPitch;
+                    if (plate.FreeCells)
+                    {
+                        Vector2 at = cell.Rect.anchoredPosition;   // top-left anchored (Theme.Place)
+                        cx = at.x;
+                        cy = -at.y;
+                    }
                     if (local.x >= cx && local.x <= cx + CellBox
                         && local.y <= -cy && local.y >= -cy - CellBox)
                     {

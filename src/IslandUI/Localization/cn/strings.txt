@@ -95,6 +95,41 @@ bonds.you.head=对你
 bonds.you.head.help=对方对你的爱意
 bonds.you.loves=爱着你
 
+capsule.add_body=放入身体
+
+capsule.badge.belongs=不是这个格子：应放入{0}格
+capsule.badge.not_part=不是部件：不会亮起
+capsule.badge.pick=点击  →  适合这里的物品
+capsule.badge.route=放入{0}格
+capsule.hint.fix=Ctrl+点击 或 右键  →  {0}
+
+capsule.cancel=取消
+
+capsule.confirm=确认
+
+capsule.hint.complete=完整
+capsule.hint.far=在胶囊旁才能连接
+capsule.hint.robots.other={0}个机器人部件
+capsule.hint.whole=整具身体将被消耗
+
+capsule.part.body=身体
+capsule.part.breasts=胸部
+capsule.part.head=头部
+capsule.part.left_arm=左臂
+capsule.part.left_leg=左腿
+capsule.part.male=男性部位
+capsule.part.right_arm=右臂
+capsule.part.right_leg=右腿
+
+capsule.pick.more=范围内还有{0}个
+capsule.pick.none=没有合适的部件
+capsule.pick.whole=整具消耗
+capsule.pick.your_bag=你的背包
+
+capsule.title=仿生人组装
+
+capsule.whole_body=整具身体
+
 card.attack=攻击力
 card.bench=工作台
 
@@ -248,6 +283,14 @@ console.unknown=未知命令{0}
 console.unknown.help=（{0}可列出所有命令）
 console.welcome.other=游戏的命令行。共{0}条命令；输入{1}查看列表。
 
+craft.group.costume=服装
+craft.group.decoration=装饰
+craft.group.facility=设施
+craft.group.food=食物
+craft.group.none=无
+craft.group.other=其他
+craft.group.weapon=武器
+
 craft.no_matches=没有匹配项
 
 craft.section.bench_numbered=工作台 {0}
@@ -275,6 +318,11 @@ craft.section.type.shoes=鞋子
 craft.section.type.support=辅助
 craft.section.type.tool=工具
 craft.section.type.tool2=工具2
+
+craft.sections.by_bench=按工作台分区
+craft.sections.by_bench_tip=按制作地点排列配方：手工，然后是附近的每个工作台和工匠。
+craft.sections.by_group=按类别分区
+craft.sections.by_group_tip=按游戏自带的类别排列配方：设施、武器、服装、装饰、食物或其他。
 
 
 dossier.always_run=始终奔跑
@@ -360,7 +408,7 @@ drop.walk_use_on=走过去用于  →  {0}
 gamever.build=游戏构建版本：{0}
 gamever.build_unknown=未知
 gamever.dismiss=隐藏，直到游戏更新
-gamever.failed_body={0}。这些部分无法工作，其余部分正常。更新版本的模组可能适配此游戏。
+gamever.failed_body_other={0}。这些部分无法工作，其余部分正常。其他版本的模组可能适配此游戏。
 gamever.failed_part.other={1}：{0} 个部分
 gamever.failed_title=部分内容未能在此版本的游戏中加载
 gamever.untested_body=它可能运行良好。如果有异常，更新版本的模组可能会有帮助。
@@ -915,18 +963,14 @@ orders.action.call=召唤
 orders.chase_range.line=超出该范围后追击敌人多远，然后折返
 orders.combat=战役
 
-orders.combat.aggressive=攻击型
 orders.combat.aggressive.help=发现敌人即主动攻击。
-orders.combat.defensive=防御型
 orders.combat.defensive.help=受到攻击时反击，不追击敌人。\n跟随时：攻击对你有敌意的对手。
-orders.combat.guard=警备型
 orders.combat.guard.help=发现侦察者和袭击者即主动攻击，夜里也不睡觉。\n跟随时：与攻击型相同。
 orders.combat.name.aggressor=攻击型
 orders.combat.name.defender=防御型
 orders.combat.name.guarder=警备型
 orders.combat.name.other=类型 {0}
 orders.combat.name.survivor=生存型
-orders.combat.survival=生存型
 orders.combat.survival.help=不战斗。不受伤害。
 
 orders.chase_range=追踪范围
@@ -937,27 +981,50 @@ orders.following=跟随
 
 orders.following.no=否
 orders.following.yes=是
+orders.job.cleaning.help=清理周围10米内的尸体。人类尸体和掉落的身体部位放进最近的垃圾桶，随身物品放进收获箱。动物会被宰解后放进收获箱。不会碰失去意识的人。
+orders.job.cleaning.note=衣服会放进回收机（如果有的话）。垃圾桶在中午和午夜清空。跟随时不进行。
+orders.job.fishing.help=钓鱼，并把渔获存放在钓鱼池。
+orders.job.name.cleaning=清理
+orders.job.short.cleaning=尸体放进垃圾桶
+orders.job.short.excavate=泥土送到发掘场
+orders.job.short.farm=照料花盆，收成放进箱子
+orders.job.short.fishing=鱼送到钓鱼池
+orders.job.short.food=食物放进食物箱
+orders.job.short.harvest=树枝、树叶、纤维放进收获箱
+orders.job.short.livestock=猪、奶、羊毛和羽毛
+orders.job.short.log=木材送到伐木场
+orders.job.short.mine=石头送到采矿场
+orders.job.short.none=不工作，性欲恢复更快
+orders.job.short.repair=修理受损的建筑
+orders.job.short.train=沙袋练习，获得经验
+orders.need.dig_site=发掘场
+orders.need.far={0}外，超出范围
+orders.need.fishing_pond=钓鱼池
+orders.need.food_box=食物箱
+orders.need.harvest_box=收获箱
+orders.need.here=范围内{0}个
+orders.need.here_map=本地图{0}个
+orders.need.lumber_yard=伐木场
+orders.need.milker=挤奶机
+orders.need.none=范围内没有
+orders.need.none_map=本地图没有
+orders.need.optional=可选
+orders.need.pig_farm=养猪场或饲养场
+orders.need.planters=花盆
+orders.need.quarry=采矿场
+orders.need.sandbag=沙袋
+orders.need.trash_can=垃圾桶
 
 orders.set_place.line=点击地面移动待机位置
 orders.territory.line=在待机位置周围活动的范围
 orders.warp_to_place=回待机位置
 orders.job=工作
 
-orders.job.breeding=饲养
-orders.job.breeding.help=照顾附近的饲养设施。
-orders.job.breeding.needs=养猪场或饲养场、收获箱、挤奶机
-orders.job.digging=挖掘
+orders.job.breeding.help=照料附近的动物：养猪场繁殖猪，饲养场的牛、羊和鸟会把奶、羊毛和羽毛放进收获箱，在挤奶机里的人会得到食物和水。
 orders.job.digging.help=挖掘土壤并存放在发掘场。
-orders.job.digging.needs=发掘场
-orders.job.farming=耕种
 orders.job.farming.help=照料附近的花盆，并把收获物放进收获箱。
-orders.job.farming.needs=花盆和收获箱
-orders.job.food=食物
 orders.job.food.help=收集食物并存放在食物箱中。
-orders.job.food.needs=食物箱
-orders.job.gathering=采集
-orders.job.gathering.help=收集树枝、树叶、纤维等放进收获箱。
-orders.job.gathering.needs=收获箱
+orders.job.gathering.help=收集树枝、树叶、纤维等放进收获箱，并捡起周围10米内生长或掉落的东西。
 orders.job.name.excavate=挖掘
 orders.job.name.farm=耕种
 orders.job.name.fishing=钓鱼
@@ -970,20 +1037,11 @@ orders.job.name.none=无
 orders.job.name.other=工作 {0}
 orders.job.name.repair=修理
 orders.job.name.train=训练
-orders.job.needs=需要
-orders.job.none=无
 orders.job.none.help=不工作。性欲恢复更快。
-orders.job.repair=修理
 orders.job.repair.help=修理受损的建筑，从离待机位置最近的开始。
-orders.job.stone=采矿
 orders.job.stone.help=开采石料并存放在采矿场。
-orders.job.stone.needs=采矿场
-orders.job.training=训练
 orders.job.training.help=击打沙袋训练并获得经验值。
-orders.job.training.needs=沙袋
-orders.job.wood=采伐
 orders.job.wood.help=采伐木材并存放在伐木场。
-orders.job.wood.needs=伐木场
 
 orders.option.house=进出房屋
 orders.option.love=允许恋爱
@@ -1204,6 +1262,18 @@ recipe.status.crafted=已制作 {0} 个{1}
 recipe.status.need_more=还需要{0}个{1}
 recipe.status.requires=需要{0} — 不在范围内
 recipe.status.unavailable=此菜单中不可用
+
+recycle.card.into=回收为
+recycle.card.skip=不可回收
+
+recycle.nothing=没有回收任何物品：只接受由两种或以上材料制作的衣服和武器，且材料须能放入它的格子。
+
+recycle.skip.kind=只回收衣服和武器
+recycle.skip.materials=不是由两种或以上材料制作
+
+recycle.tip=将衣服和武器拆回材料，放入它自己的格子（放得下时）。
+
+recycle.tip.clock=每天午夜和正午也会自动运行。
 
 relations.head=关系
 relations.history=经历
@@ -1565,7 +1635,9 @@ talk.nothing=没有可谈的
 
 target.tab.nothing=这里没有可瞄准的目标
 
+tip.does=作用
 tip.fix=解决
+tip.needs=需要
 
 unit.act=动作
 
@@ -1589,6 +1661,8 @@ unit.caption.inventory=物品栏
 
 unit.closer_by=再靠近{0}米
 unit.details=详细
+unit.door.assembly=组装
+
 unit.manage=管理
 unit.manage.remove_mode=按住左Ctrl点击拆除：拆除模式。无论多远，点击的东西都会被拆除。右键退出。
 unit.manage.tip=移动或移除
@@ -1658,7 +1732,7 @@ update.cancel=取消
 update.cancel_pending=取消更新
 update.check=检查更新
 update.check_found=检查更新：{0} 可用
-update.checking=正在向 GitHub 查询最新发布版本…
+update.checking_list=正在向 GitHub 查询发布版本…
 update.checking_title=正在检查更新
 update.close=关闭
 update.current=没有比你当前版本更新的 Island UI 或 Island Ex 发布版本。
@@ -1683,9 +1757,17 @@ update.fail_version=压缩包内的模组版本与发布版本标注的不符。
 update.fail_zip=发布版本的压缩包含有模组文件夹之外的条目，已全部拒绝（{0}）。
 update.fail_zip_bad=无法读取发布版本的压缩包。
 update.failed_title=更新已中止
+update.fits=你的版本 {0} 就是为此版本游戏制作的。
+update.fits_title=没有更合适的版本
 update.go_back=回退到{0}
+update.install=安装（{0}）
 update.keep_version=保留此版本
 update.keeps=你的其他模组和设置保持不变。当前版本会被保留，因此你可以回退。
+update.untested=尚未在你的游戏版本上测试。如果无法加载，将恢复到之前的版本。
+update.newer_game=版本 {0} 需要更新版本的游戏。你现有的已是适合你游戏的最新版本。
+update.newer_game_title=没有适合你游戏的更新版本
+update.none_fits=Island UI 的每个发布版本都需要更新版本的游戏。
+update.none_fits_title=没有适合此游戏的版本
 update.not_now=暂不
 update.note_back=下次启动时回退到{0}
 update.note_pending=下次启动时更新到{0}
@@ -1700,12 +1782,15 @@ update.notice_not_loaded=新版本未能完成加载，已恢复上一版本。�
 update.notice_swap_failed=有文件无法替换，已恢复上一版本。
 update.notice_title=更新未能完成
 update.notice_went_back=已撤销：{0}。
+update.offer_fits_title=版本 {0} 适合此游戏
 update.offer_title=版本 {0} 可用
 update.option_failed=Windows 拒绝写入游戏文件夹，因此“启动时检查”保持原样。
 update.option_title=未能保存
 update.ready=版本 {0} 已验证，正在等待生效。它将在下次启动游戏时接管；在此之前一切不变，模组图标会显示待生效的更改。
 update.ready_cancel=你仍可从图标菜单中取消。
 update.ready_title=已就绪：重启游戏以完成
+update.repair=寻找适合此游戏的版本
+update.repair_title=正在寻找适合此游戏的版本
 update.replaces=更新将替换：
 update.replaces_mod={0} {1} 替换为 {2}，位于{3}
 update.replaces_stray=并将多余的副本{0}移出 plugins

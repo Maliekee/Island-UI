@@ -756,6 +756,9 @@ namespace IslandUI
                 case "BirthButton": return "tile_birth";
                 case "details": return "tile_details";
                 case "bag": return "tile_bag";
+                // the android capsule's door, in the capsule panel's colours
+                // (made by the kit generator, make_assembly_tile)
+                case "assembly": return "tile_assembly";
                 default: return "tile_blank";
             }
         }
@@ -784,6 +787,9 @@ namespace IslandUI
                 case "use": case "enter": case "peek":
                 case "place":   // a person's Set place (Forgejo #166)
                     return AnimePieces.Get("glyph_" + name);
+                // the recycling machine's act
+                case "recycle":
+                    return AnimePieces.Get("glyph_recycle");
                 default: return null;
             }
         }

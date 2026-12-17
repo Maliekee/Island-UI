@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace IslandUI
 {
     // Feature: visible section headers in the innate/aggregated crafting menu, grouped
-    // by the [Crafting] GroupRecipesBy dimension (SourceBench or ItemType).
+    // by the [Crafting] GroupRecipesBy dimension (SourceBench, GameGroup or ItemType).
     //
     // Mechanism: the grid is a FixedColumnCount GridLayoutGroup laying out ACTIVE
     // children in sibling order. After CraftOpen fills the buttons, we insert pooled
@@ -137,6 +137,10 @@ namespace IslandUI
 
         internal static string GroupLabel(ManagersScript mn, CraftInfo recipe)
         {
+            if (Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.GameGroup)
+            {
+                return CraftGroups.Label(CraftGroups.Of(mn, recipe));
+            }
             if (Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.ItemType)
             {
                 ItemData item = mn.itemMN.FindItem(recipe.name);

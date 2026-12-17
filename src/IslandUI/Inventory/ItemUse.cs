@@ -247,7 +247,23 @@ namespace IslandUI
                 return false;
             }
 
-            // Already addressable: vanilla's whole use path, untouched.
+            // Nothing to do, wherever it lies: refused the same from either bag, and
+            // never moved for it
+            if (!HasAction(data))
+            {
+                return false;
+            }
+
+            // Already addressable: vanilla's whole use path, untouched. Only while the
+            // index still names this very slot: UseItem hands it on to flows that
+            // re-read itemSlot[index] (BuildStart sets nowBuild first, then reads),
+            // and a stale one would use whatever lies there, or throw with the game
+            // stuck in build mode. Otherwise it is staged like any other slot.
+            if (vanillaSlotId >= 0 && (vanillaSlotId >= mn.inventory.itemSlot.Length
+                || !ReferenceEquals(mn.inventory.itemSlot[vanillaSlotId], slot)))
+            {
+                vanillaSlotId = -1;
+            }
             if (vanillaSlotId >= 0)
             {
                 aim(() => mn.itemMN.UseItem(vanillaSlotId));
@@ -264,11 +280,6 @@ namespace IslandUI
                 aim(() => mn.itemMN.UseEquipItem(slot));
                 return true;
             }
-            if (!HasAction(data))
-            {
-                return false;   // Item and ResourceW have no verb at all
-            }
-
             // Everything else re-reads itemSlot[slotID] on the way down, so the
             // item has to genuinely BE in the array for the call. Stage it into a
             // free Shared Bag slot and fire from there.
@@ -300,6 +311,9 @@ namespace IslandUI
                 return false;
             }
             InventoryManager inv = mn.inventory;
+            // what was asked of, kept to tell afterwards whether a summon took it
+            string key = slot.itemKey;
+            CommonStates who = slot.common;
             int staged = FreeSharedSlot(mn);
             bool traded = false;
             ItemSlot parked = null;
@@ -370,7 +384,101 @@ namespace IslandUI
                     }
                 }
             }
+            else if (Summons(data, who))
+            {
+                var stage = new Staged
+                {
+                    Cell = inv.itemSlot[staged], Home = slot, Parked = parked, Traded = traded,
+                    Key = key, Who = who, Guest = traded ? slot.itemKey : null,
+                };
+                if (SummonPending(mn))
+                {
+                    mn.itemMN.StartCoroutine(HomeWhenDone(mn, stage));
+                }
+                else
+                {
+                    Home(mn, stage);
+                }
+            }
             return true;
+        }
+
+        // A PERSON OR A BODY THE GAME WOULD NOT SUMMON GOES BACK WHERE IT WAS. A creature
+        // is staged into the Shared Bag because SummonNPC reads it there by index, and
+        // the remainder is left there for a flow that reads it later. But a person or a
+        // body carries its CommonStates, and SummonNPCLocal settles one of those without
+        // a spawn to wait for: it summons it (and clears the cell) or refuses (a body, a
+        // dissected one under the summon limit). Refused, it was still left in the
+        // Shared Bag, moved for a use that did not happen. Now the use is the game's
+        // either way, and what it does not take stays where you keep it - once the
+        // game's own summon has finished (nativeSummonPending), never under it.
+        // A spawn item without a person (GenSpawn) waits frames and checks the cell is
+        // unchanged under it, so it is never moved back.
+        private sealed class Staged
+        {
+            internal ItemSlot Cell, Home, Parked;
+            internal bool Traded;
+            internal string Key, Guest;
+            internal CommonStates Who;
+        }
+
+        private static bool Summons(ItemData data, CommonStates who)
+        {
+            return who != null && SummonPendingField != null
+                && (data.itemType == ItemData.ItemType.NPC || data.itemType == ItemData.ItemType.Animal)
+                && MadIsland.FreeMode.FreeNpcRoom.Active == null;   // free mode summons over the session, later
+        }
+
+        private static readonly System.Reflection.FieldInfo SummonPendingField =
+            AccessTools.Field(typeof(ItemManager), "nativeSummonPending");
+
+        private static bool SummonPending(ManagersScript mn)
+        {
+            return SummonPendingField != null && mn.itemMN != null && (bool)SummonPendingField.GetValue(mn.itemMN);
+        }
+
+        private static System.Collections.IEnumerator HomeWhenDone(ManagersScript mn, Staged stage)
+        {
+            for (int f = 0; f < 600 && SummonPending(mn); f++)
+            {
+                yield return null;
+            }
+            if (!SummonPending(mn))
+            {
+                Home(mn, stage);
+            }
+        }
+
+        private static void Home(ManagersScript mn, Staged s)
+        {
+            InventoryManager inv = mn.inventory;
+            ItemSlot cell = s.Cell;
+            if (inv == null || cell == null || s.Home == null
+                || cell.itemKey != s.Key || !ReferenceEquals(cell.common, s.Who))
+            {
+                return;   // summoned, or moved by hand meanwhile
+            }
+            if (s.Traded)
+            {
+                if (s.Home.itemKey != s.Guest)
+                {
+                    return;
+                }
+                Swap(inv, s.Home, cell);   // it home, the guest back
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(s.Home.itemKey))
+                {
+                    return;   // its place was filled meanwhile: it stays in the Shared Bag, yours too
+                }
+                inv.SlotToSlot(cell, s.Home);
+                if (s.Parked != null && string.IsNullOrEmpty(cell.itemKey) && !string.IsNullOrEmpty(s.Parked.itemKey))
+                {
+                    inv.SlotToSlot(s.Parked, cell);   // the one that made room goes back
+                }
+            }
+            InventoryWindow.Invalidate();
         }
 
         // A MEAL GOES ON AN OPEN TABLE AS A PROP DOES: UseFood hands the index to
@@ -383,6 +491,19 @@ namespace IslandUI
                 ? mn.buildMN.tmpProp.GetComponent<InventorySlot>() : null;
             return data.subType == ItemData.SubType.Cook && open != null
                 && open.type == InventorySlot.Type.Table && mn.itemMN.IsBuildableStage();
+        }
+
+        // harness (read-only): what a right-click on `key` would ask of the game
+        internal static string UseKind(string key)
+        {
+            ManagersScript mn = Object.FindObjectOfType<ManagersScript>();
+            ItemData data = mn != null && mn.itemMN != null ? mn.itemMN.FindItem(key) : null;
+            if (data == null)
+            {
+                return "no item " + key;
+            }
+            return $"{key}: type {data.itemType}, sub {data.subType}, tool {data.toolType}, action {HasAction(data)}, "
+                + $"equip {IsEquipType(data)}, summon pending field {SummonPendingField != null}";
         }
 
         // The refusal, through the harness (it cannot right-click): the first
@@ -582,17 +703,35 @@ namespace IslandUI
             }
         }
 
-        // UseItem's switch has no case for these, so a press would look identical
-        // to a broken one.
+        // Does UseItem's switch have a case for it? Item and ResourceW are listed there
+        // doing nothing, and Resource (every material, and a body part) and None are
+        // not listed at all, so a press would look identical to a broken one. Asked
+        // as the switch's own list: a type the game gave no verb never counted as one
+        // here, and a part right-clicked in your bag was staged into the Shared Bag
+        // for a use that never came, and left there.
         internal static bool HasAction(ItemData data)
         {
             switch (data.itemType)
             {
-                case ItemData.ItemType.Item:
-                case ItemData.ItemType.ResourceW:
-                    return false;
-                default:
+                case ItemData.ItemType.Tool:
+                case ItemData.ItemType.Hat:
+                case ItemData.ItemType.Cloth:
+                case ItemData.ItemType.ClothU:
+                case ItemData.ItemType.Acce:
+                case ItemData.ItemType.Shoes:
+                case ItemData.ItemType.Tool2:
+                case ItemData.ItemType.Shield:
+                case ItemData.ItemType.Support:
+                case ItemData.ItemType.Hip:
+                case ItemData.ItemType.Prop:
+                case ItemData.ItemType.Food:
+                case ItemData.ItemType.Bottle:
+                case ItemData.ItemType.Animal:
+                case ItemData.ItemType.NPC:
+                case ItemData.ItemType.Consumables:
                     return true;
+                default:
+                    return false;
             }
         }
 

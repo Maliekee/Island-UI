@@ -24,6 +24,7 @@ namespace IslandUI
             }
             _platesUsed = 0;
             _reachPlatesUsed = 0;
+            _devicePlate = null;   // re-bound below while a device is the target
             for (int c = 0; c < ColumnCount; c++)
             {
                 _lastColumnWidth[c] = 0f;
@@ -251,6 +252,19 @@ namespace IslandUI
             // character": it is THE ONE IN FOCUS, and a chest in focus is as much
             // that as a person is. The two can never collide, since the focus is
             // one thing at a time.
+            // A DEVICE (Device.cs): the third kind of target, a machine you assemble
+            // in. Its panel takes the middle place as a chest's window does, opened by
+            // the same Inventory door, but it is the device's own: its cells on a
+            // figure, in its own materials, its act (Connect) in it (Device.cs).
+            else if (_target is InventorySlot device && Settings.TheUnit.Value && Device.Is(device))
+            {
+                _focusedContainer = device;
+                _footSets[GroupCharacter] = PropAspects;   // a thing has no tabs
+                if (ReachRule.LiveProp(_mn, device.GetComponent<ItemInfo>()))
+                {
+                    BindDevice(device);
+                }
+            }
             else if (_target is InventorySlot chest
                 && chest.slots != null && chest.slots.Length > 0)
             {
@@ -440,6 +454,7 @@ namespace IslandUI
             float layoutBegan = Time.realtimeSinceStartup;
             long layoutAt = UI.FirstOpenTimer.Now();
             Layout();
+            DeviceAfterRefresh();   // a device's panel hangs from its plate, or is put away
             _layoutMs = (Time.realtimeSinceStartup - layoutBegan) * 1000f;
             UI.FirstOpenTimer.Span("inventory layout", layoutAt);
             UI.FirstOpenTimer.Span("inventory refresh", spanAt);

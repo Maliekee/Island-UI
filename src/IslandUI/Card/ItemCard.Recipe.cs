@@ -230,7 +230,9 @@ namespace IslandUI
                 _sheetFrame = Theme.KitImage(Window.Go.transform, "SheetFrame", "kit_bp_frame", 16, Blueprint.Ink);
                 RectTransform frame = _sheetFrame.rectTransform;
                 frame.anchorMin = Vector2.zero; frame.anchorMax = Vector2.one;
-                frame.offsetMin = new Vector2(2f, 2f); frame.offsetMax = new Vector2(-2f, -2f);
+                // edge to edge, as the crafting window's frame (BrowserShell's Rail): an
+                // inset left a band of blue outside the line that the window has not
+                frame.offsetMin = Vector2.zero; frame.offsetMax = Vector2.zero;
                 frame.SetAsFirstSibling();
                 _recipeRoot = Owned.New("Recipe");
                 _recipeRoot.transform.SetParent(content, false);

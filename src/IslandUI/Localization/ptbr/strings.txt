@@ -95,6 +95,42 @@ bonds.you.head=POR VOCÊ
 bonds.you.head.help=O amor por você
 bonds.you.loves=ama você
 
+capsule.add_body=Coloque um corpo
+
+capsule.badge.belongs=não esta célula: vai na célula de {0}
+capsule.badge.not_part=não é uma peça: não vai acender
+capsule.badge.pick=clique  →  o que cabe aqui
+capsule.badge.route=para a célula de {0}
+capsule.hint.fix=ctrl-clique ou clique direito  →  {0}
+
+capsule.cancel=Cancelar
+
+capsule.confirm=Confirmar
+
+capsule.hint.complete=Completo
+capsule.hint.far=Conecte quando estiver na cápsula
+capsule.hint.robots.one={0} peça robótica
+capsule.hint.robots.other={0} peças robóticas
+capsule.hint.whole=Corpo inteiro consumido
+
+capsule.part.body=corpo
+capsule.part.breasts=seios
+capsule.part.head=cabeça
+capsule.part.left_arm=braço esquerdo
+capsule.part.left_leg=perna esquerda
+capsule.part.male=partes masculinas
+capsule.part.right_arm=braço direito
+capsule.part.right_leg=perna direita
+
+capsule.pick.more=mais {0} ao alcance
+capsule.pick.none=Nenhuma peça compatível
+capsule.pick.whole=Consumido inteiro
+capsule.pick.your_bag=Sua bolsa
+
+capsule.title=Montagem de androide
+
+capsule.whole_body=Corpo inteiro
+
 card.attack=Ataque
 card.bench=Bancada
 
@@ -251,6 +287,14 @@ console.unknown.help=({0} lista todos)
 console.welcome.one=A linha de comando do jogo. {0} comando; digite {1} para ver a lista.
 console.welcome.other=A linha de comando do jogo. {0} comandos; digite {1} para ver a lista.
 
+craft.group.costume=Vestuário
+craft.group.decoration=Decoração
+craft.group.facility=Instalações
+craft.group.food=Comida
+craft.group.none=Nenhuma
+craft.group.other=Outros
+craft.group.weapon=Armas
+
 craft.no_matches=Nada encontrado
 
 craft.section.bench_numbered=Bancada {0}
@@ -278,6 +322,11 @@ craft.section.type.shoes=Calçados
 craft.section.type.support=Suporte
 craft.section.type.tool=Ferramenta
 craft.section.type.tool2=Ferramenta 2
+
+craft.sections.by_bench=Seções por bancada
+craft.sections.by_bench_tip=Cada receita sob o lugar onde é feita: à mão, depois cada bancada e artesão ao alcance.
+craft.sections.by_group=Seções por grupo
+craft.sections.by_group_tip=Cada receita sob o grupo do próprio jogo: Instalações, Armas, Vestuário, Decoração, Comida ou Outros.
 
 
 dossier.always_run=SEMPRE CORRER
@@ -364,7 +413,7 @@ drop.walk_use_on=ir até lá e usar em  →  {0}
 gamever.build=Build do jogo: {0}
 gamever.build_unknown=desconhecida
 gamever.dismiss=Ocultar até o jogo atualizar
-gamever.failed_body={0}. Essas partes não estão funcionando; todo o resto está. Uma versão mais nova do mod pode servir para este jogo.
+gamever.failed_body_other={0}. Essas partes não estão funcionando; todo o resto está. Outra versão do mod pode servir para este jogo.
 gamever.failed_part.one={1}: {0} parte
 gamever.failed_part.other={1}: {0} partes
 gamever.failed_title=Algumas partes não carregaram nesta versão do jogo
@@ -926,18 +975,14 @@ orders.chase_range=Alcance de perseguição
 orders.chase_range.line=até onde, além disso, persegue um inimigo antes de voltar
 orders.combat=Combate
 
-orders.combat.aggressive=Agressivo
 orders.combat.aggressive.help=Ataca todo inimigo à vista.
-orders.combat.defensive=Defensivo
 orders.combat.defensive.help=Revida quando atacado, e não persegue.\nEnquanto segue: ataca quem for hostil a você.
-orders.combat.guard=Guarda
-orders.combat.guard.help=Ataca batedores e invasores à vista, e não dorme à noite.\nEnquanto segue: como Agressivo.
+orders.combat.guard.help=Ataca batedores e invasores à vista, e não dorme à noite.\nEnquanto segue: como Agressor.
 orders.combat.name.aggressor=Agressor
 orders.combat.name.defender=Defensor
 orders.combat.name.guarder=Guardião
 orders.combat.name.other=Papel {0}
 orders.combat.name.survivor=Sobrevivente
-orders.combat.survival=Sobrevivência
 orders.combat.survival.help=Não luta. Não sofre dano.
 
 orders.edit_dialogue=Editar diálogo
@@ -950,21 +995,15 @@ orders.following.yes=sim
 
 orders.job=Trabalho
 
-orders.job.breeding=Criação
-orders.job.breeding.help=Cuida das instalações de criação próximas.
-orders.job.breeding.needs=uma Pig Farm ou Livestock Pen, uma Harvest Box, uma Milker
-orders.job.digging=Escavação
+orders.job.breeding.help=Cuida dos animais próximos: a Pig Farm cria porcos, as vacas, ovelhas e aves do Livestock Pen dão leite, lã e penas para a Harvest Box, e quem estiver na Milker recebe comida e água.
+orders.job.cleaning.help=Remove corpos num raio de 10 m. Corpos humanos e partes de corpo caídas vão para a lixeira mais próxima, os pertences para a Harvest Box. Animais são abatidos na Harvest Box. Deixa em paz quem está inconsciente.
+orders.job.cleaning.note=Roupas vão para uma máquina de reciclagem, se houver. As lixeiras esvaziam ao meio-dia e à meia-noite. Não enquanto segue.
 orders.job.digging.help=Cava terra e a guarda no local de escavação.
-orders.job.digging.needs=um local de escavação
-orders.job.farming=Lavoura
 orders.job.farming.help=Cuida dos canteiros próximos e põe a colheita na Harvest Box.
-orders.job.farming.needs=canteiros e uma Harvest Box
-orders.job.food=Comida
+orders.job.fishing.help=Pesca e guarda o que pegou no Fishing Pond.
 orders.job.food.help=Coleta comida e a guarda na Food Box.
-orders.job.food.needs=uma Food Box
-orders.job.gathering=Coleta
-orders.job.gathering.help=Coleta galhos, folhas, fibras e afins na Harvest Box.
-orders.job.gathering.needs=uma Harvest Box
+orders.job.gathering.help=Junta galhos, folhas, fibra e afins na Harvest Box, e apanha o que cresce ou está no chão num raio de 10 m.
+orders.job.name.cleaning=Limpeza
 orders.job.name.excavate=Escavação
 orders.job.name.farm=Lavoura
 orders.job.name.fishing=Pesca
@@ -977,20 +1016,40 @@ orders.job.name.none=Nenhum
 orders.job.name.other=Trabalho {0}
 orders.job.name.repair=Reparo
 orders.job.name.train=Treino
-orders.job.needs=Precisa de
-orders.job.none=Sem trabalho
 orders.job.none.help=Não trabalha. A libido se recupera mais rápido.
-orders.job.repair=Reparo
 orders.job.repair.help=Repara construções danificadas, primeiro as mais próximas do seu local de espera.
-orders.job.stone=Pedra
+orders.job.short.cleaning=Corpos para a lixeira
+orders.job.short.excavate=Terra para o local de escavação
+orders.job.short.farm=Cuida dos canteiros, colheita para a caixa
+orders.job.short.fishing=Peixe para o Fishing Pond
+orders.job.short.food=Comida para a Food Box
+orders.job.short.harvest=Galhos, folhas, fibra para a Harvest Box
+orders.job.short.livestock=Porcos, leite, lã e penas
+orders.job.short.log=Madeira para a madeireira
+orders.job.short.mine=Pedra para a pedreira
+orders.job.short.none=Sem trabalho, a libido se recupera mais rápido
+orders.job.short.repair=Conserta construções danificadas
+orders.job.short.train=Treino no Sand Bag, ganha experiência
 orders.job.stone.help=Extrai pedra e a guarda na pedreira.
-orders.job.stone.needs=uma pedreira
-orders.job.training=Treino
 orders.job.training.help=Treina no Sand Bag e ganha experiência.
-orders.job.training.needs=um Sand Bag
-orders.job.wood=Madeira
 orders.job.wood.help=Corta madeira e a guarda na madeireira.
-orders.job.wood.needs=uma madeireira
+orders.need.dig_site=Local de escavação
+orders.need.far={0}, fora de alcance
+orders.need.fishing_pond=Fishing Pond
+orders.need.food_box=Food Box
+orders.need.harvest_box=Harvest Box
+orders.need.here={0} na área dele(a)
+orders.need.here_map={0} neste mapa
+orders.need.lumber_yard=Madeireira
+orders.need.milker=Milker
+orders.need.none=nenhum na área dele(a)
+orders.need.none_map=nenhum neste mapa
+orders.need.optional=opcional
+orders.need.pig_farm=Pig Farm ou Livestock Pen
+orders.need.planters=Canteiros
+orders.need.quarry=Pedreira
+orders.need.sandbag=Sand Bag
+orders.need.trash_can=Lixeira
 
 orders.option.house=Entrar/Sair de casa
 orders.option.love=Permitir amor
@@ -1221,6 +1280,18 @@ recipe.status.crafted=Fabricado: {0} {1}
 recipe.status.need_more=Precisa de mais {0} {1}
 recipe.status.requires=Exige {0} — fora de alcance
 recipe.status.unavailable=Indisponível neste menu
+
+recycle.card.into=Recicla em
+recycle.card.skip=Não reciclado
+
+recycle.nothing=Nada reciclado: ela aceita roupas e armas feitas de dois ou mais materiais, e só se os materiais couberem nos seus espaços.
+
+recycle.skip.kind=só roupas e armas são recicladas
+recycle.skip.materials=não é feito de dois ou mais materiais
+
+recycle.tip=Desmonta roupas e armas de volta em seus materiais, nos próprios espaços, se couberem.
+
+recycle.tip.clock=Também funciona sozinha à meia-noite e ao meio-dia.
 
 relations.head=Relações
 relations.history=Histórico
@@ -1583,7 +1654,9 @@ talk.nothing=Nada a conversar
 
 target.tab.nothing=nada para mirar aqui
 
+tip.does=O que faz
 tip.fix=Solução
+tip.needs=Precisa
 
 unit.act=Agir
 
@@ -1607,6 +1680,8 @@ unit.caption.inventory=INVENTÁRIO
 
 unit.closer_by={0} m mais perto
 unit.details=Detalhes
+unit.door.assembly=Montagem
+
 unit.manage=Gerenciar
 unit.manage.remove_mode=Ctrl esquerdo + clique em Remover: modo Remover - remove tudo o que você clicar, a qualquer distância. Clique direito para sair.
 unit.manage.tip=Mover ou remover
@@ -1676,7 +1751,7 @@ update.cancel=Cancelar
 update.cancel_pending=Cancelar a atualização
 update.check=Verificar atualizações
 update.check_found=Verificar atualizações: {0} disponível
-update.checking=Perguntando ao GitHub qual é o lançamento mais recente…
+update.checking_list=Perguntando ao GitHub quais são os lançamentos…
 update.checking_title=Verificando atualizações
 update.close=Fechar
 update.current=Não há lançamento mais novo do Island UI ou do Island Ex do que o que você tem.
@@ -1701,9 +1776,17 @@ update.fail_version=O mod dentro do zip não é a versão que o lançamento diz 
 update.fail_zip=O zip do lançamento tem uma entrada fora das pastas do mod, então foi recusado por inteiro ({0}).
 update.fail_zip_bad=Não foi possível ler o zip do lançamento.
 update.failed_title=A atualização parou
+update.fits=Você tem a versão {0}, a feita para esta versão do jogo.
+update.fits_title=Nenhuma outra versão serve melhor
 update.go_back=Voltar para {0}
+update.install=Instalar ({0})
 update.keep_version=Manter esta versão
 update.keeps=Seus outros mods e suas configurações ficam como estão. A versão atual é guardada, então você pode voltar.
+update.untested=Ainda não testada na sua versão do jogo. Se não carregar, a versão anterior é restaurada.
+update.newer_game=A versão {0} precisa de uma versão mais nova do jogo. O que você tem é o mais novo para a sua.
+update.newer_game_title=Nada mais novo para o seu jogo
+update.none_fits=Todo lançamento do Island UI precisa de uma versão mais nova do jogo.
+update.none_fits_title=Nenhuma versão serve para este jogo
 update.not_now=Agora não
 update.note_back=volta para {0} no próximo início
 update.note_pending=atualiza para {0} no próximo início
@@ -1718,12 +1801,15 @@ update.notice_not_loaded=A nova versão não terminou de carregar, então a vers
 update.notice_swap_failed=Não foi possível substituir um arquivo, então a versão anterior foi restaurada.
 update.notice_title=A atualização não foi concluída
 update.notice_went_back=Desfeito: {0}.
+update.offer_fits_title=A versão {0} serve para este jogo
 update.offer_title=Versão {0} disponível
 update.option_failed=O Windows recusou a gravação na pasta do jogo, então Verificar ao iniciar continua como estava.
 update.option_title=Isso não foi salvo
 update.ready=A versão {0} foi verificada e está à espera. Ela entra em vigor na próxima vez que você iniciar o jogo; até lá nada muda, e o ícone do mod mostra a mudança pendente.
 update.ready_cancel=Você ainda pode cancelá-la pelo menu do ícone.
 update.ready_title=Pronto: reinicie o jogo para concluir
+update.repair=Procurar uma versão para este jogo
+update.repair_title=Procurando uma versão para este jogo
 update.replaces=A atualização substitui:
 update.replaces_mod={0} {1} por {2}, em {3}
 update.replaces_stray=e move a cópia extra {0} para fora de plugins

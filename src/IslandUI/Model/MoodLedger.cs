@@ -255,7 +255,8 @@ namespace IslandUI
             }
             switch (Caller())
             {
-                case "NPCMove.Sleep": return MoodCause.Sleep;
+                case "NPCMove.Sleep":
+                case "NPCMove.SleepCore": return MoodCause.Sleep;   // the night's mood moved here in beta 0.6.0.5
                 case "NPCMove.Live": return MoodCause.Relief;          // the toilet's +1
                 case "SexManager.OnaniNPC": return MoodCause.Relief;
                 case "SexManager.CommonSexNPC": return MoodCause.Sex;

@@ -402,9 +402,13 @@ namespace IslandUI
             // pale blue rim, under the rims of hover, press and preview
             public Image NewRim;
             public bool DrewNew;
+            // in a recycling machine: the green rim on an item it will recycle
+            public Image RecycleRim;
             // LOOK 07 (Leather.cs): the cell is on the leather, its lit rim, the
             // faint glyph in an empty worn socket, and the plate under its count
             public bool Leather;
+            // ...or on a device's panel (Device.cs): the same rim, in the device's cyan
+            public bool Device;
             public int DrewSkin;   // 0 a crate, 1 a leather cell, 2 a leather worn mount, 3 the vicinity's
             public Image Rim;
             public Image Ghost;
@@ -575,6 +579,8 @@ namespace IslandUI
             public bool[] Warns;       // a box in alarm: red rim, red wash, red value
             public string[] Options;   // a dropdown's choices, or an actions row's button labels
             public Sprite[] Icons;     // the dropdown's glyph per choice
+            public string[] Subtitles; // ...its one quiet line per choice, under the word in the open list
+            public string[] RowTips;   // ...and the tip beside each row of the open list
             public int Index;          // the dropdown's current choice
             public Sprite Icon;        // a glyph before the label, any kind
             public Color Tint;         // a gauge's fill, and its icon when the icon is a mask
@@ -710,6 +716,9 @@ namespace IslandUI
             // the pool's members live INSIDE it as children so the mask can clip
             // them. See BindReach.
             public bool IsViewport;
+            // A DEVICE'S CELLS stand where they mean something (InventoryWindow.Device.cs),
+            // not on the grid: the pointer finds them by their own rects
+            public bool FreeCells;
 
             public UIWindow Window;
             public Image Back;
