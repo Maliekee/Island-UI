@@ -38,13 +38,14 @@ namespace IslandUI
 
         private static float FloatShiftX(int group)
         {
-            return group == GroupCharacter ? _floatShiftX : 0f;
+            return (group == GroupCharacter ? _floatShiftX : 0f)
+                + (group == _invFloatGroup ? _invShiftX : 0f);
         }
 
         // the slide eases; a drag follows the pointer as it is
         private static float FloatEase()
         {
-            return _floatDragging ? _float : _float * _float * (3f - 2f * _float);
+            return _floatDragging && !_dragInv ? _float : _float * _float * (3f - 2f * _float);
         }
 
         private static bool LeftSlotFree()
@@ -86,6 +87,7 @@ namespace IslandUI
                 _float = FloatTarget();
             }
             _floatSpan = pinned && FloatPossible() ? Slot.Left - barX : 0f;
+            LayoutInvFloat(pinned, barX, free);
             if (!pinned || _float <= 0f || !FloatPossible())
             {
                 return;
@@ -95,43 +97,72 @@ namespace IslandUI
             _floatFloor = Slot.Bottom;
         }
 
-        // the floor PlaceSheetGroup computed for the middle, eased toward the slot's
-        private static float FloatFloor(int group, float middle)
+        // THE TARGET SHEET'S FLOOR, in flight or at rest. Its own floor - the dock
+        // (the unit, the margin) in the middle, the slot's floor in the slot -
+        // eased by the sheet's own float; then the bag window's head where that
+        // stands NOW (ShiftInvFloatY ran), as near as the two windows are in x.
+        // Sharing x the sheet stands on it, however each is moving; a full slide
+        // apart it is free of it. (It was the middle's floor eased to the slot's,
+        // each eased again by the inventory's float - a product of two eases that
+        // dipped behind the bag mid-flight: Mal on PR #275.)
+        private static float SheetFloor(int bagGroup, float lift)
         {
-            if (group == GroupCharacter)
+            float middle = Mathf.Max(MarginY, UnitStanding()) + lift;
+            float own = float.IsNaN(_floatFloor) ? middle : Mathf.Lerp(middle, _floatFloor, FloatEase());
+            float onBag = Mathf.Max(MarginY, _groupHi[bagGroup]) + lift;
+            // the middle's floor, for its outline in a drag: on the bag as near as it is
+            _floatMidFloor = middle + BagNearness(bagGroup, 0f) * Mathf.Max(0f, onBag - middle);
+            float near = BagNearness(bagGroup, FloatShiftX(GroupCharacter));
+            return own + near * Mathf.Max(0f, onBag - own);
+        }
+
+        // 1 while the sheet at this x shift shares x with the bag window, easing
+        // to 0 as the gap between them grows to the whole slide
+        private static float BagNearness(int bagGroup, float sheetShift)
+        {
+            float dx = Mathf.Abs(sheetShift - FloatShiftX(bagGroup));
+            float w = Mathf.Max(_groupW[GroupCharacter], _groupW[bagGroup]) + 2f * GroupPadX();
+            float span = Mathf.Max(Mathf.Abs(_floatSpan), Mathf.Abs(_invSpan));
+            if (dx <= w || span <= w)
             {
-                _floatMidFloor = middle;
+                return 1f;
             }
-            if (group != GroupCharacter || float.IsNaN(_floatFloor))
-            {
-                return middle;
-            }
-            return Mathf.Lerp(middle, _floatFloor, FloatEase());
+            return Mathf.Clamp01((span - dx) / (span - w));
         }
 
         // Every frame: the slide, if the tab started one, or else a layout the
         // moment the slot or the setting changes - not at the next refresh.
         private static void TickFloat()
         {
+            if (HoldFlight())
+            {
+                return;   // the harness holds the flight mid-way, for a shot (InvFloat.cs)
+            }
+            // the inventory's own slide first (InvFloat.cs); one layout serves both
+            bool lay = StepInvFloat();
             if (_floatDragging)
             {
-                return;   // the drag lays out as the pointer moves (TickSheetDrag)
+                // the drag lays out as the pointer moves (TickSheetDrag)
+                if (lay) { Layout(); }
+                return;
             }
             float to = FloatTarget();
             if (!_floatLaidOut)
             {
                 _floatSliding = false;
                 _float = to;
-                return;
             }
-            if (_floatSliding)
+            else if (_floatSliding)
             {
                 _float = Mathf.MoveTowards(_float, to, Time.unscaledDeltaTime / FloatSeconds);
                 _floatSliding = !Mathf.Approximately(_float, to);
-                Layout();
-                return;
+                lay = true;
             }
-            if (!Mathf.Approximately(_float, to) || LeftSlotFree() != _floatFreeSeen)
+            else if (!Mathf.Approximately(_float, to) || LeftSlotFree() != _floatFreeSeen)
+            {
+                lay = true;
+            }
+            if (lay)
             {
                 Layout();
             }
@@ -198,12 +229,17 @@ namespace IslandUI
 
         private static void PaintDock(bool hot, bool down)
         {
-            string side = Settings.SheetFloatLeft.Value ? "middle" : "left";
+            PaintDockChip(_floatTab, Settings.SheetFloatLeft.Value, hot, down);
+        }
+
+        private static void PaintDockChip(Image chip, bool on, bool hot, bool down)
+        {
+            string side = on ? "middle" : "left";
             Sprite face = Theme.Kit("kit_dock_" + side + (down ? "_down" : hot ? "_hot" : "_idle"), 0);
-            if (_floatTab.sprite != face)
+            if (chip.sprite != face)
             {
-                _floatTab.sprite = face;
-                _floatTab.type = Image.Type.Simple;
+                chip.sprite = face;
+                chip.type = Image.Type.Simple;
             }
         }
 
@@ -260,6 +296,9 @@ namespace IslandUI
         // there closes and the setting ends on, whether it was on (then the
         // close is all that changes) or off.
         private static bool _dragPending, _floatDragging;
+        // the window the press or the drag is carrying: the target's inventory
+        // (InvFloat.cs, by its head bar), or else the sheet
+        private static bool _dragInv;
         private static Vector2 _dragFromScreen, _dragFromLocal;
         private static float _dragFromFloat;
         private static float _floatSpan;          // the slide's length in root units
@@ -293,31 +332,57 @@ namespace IslandUI
             return (lo + hi) * 0.5f;
         }
 
+        // The sheet's drag, and the target inventory's by the same code (D182):
+        // _dragInv says which window the press took, and every step below reads
+        // that window's own float, span, setting and slide.
+        private static bool DragAllowed()
+        {
+            return _dragInv ? InvFloatDragAllowed() : FloatDragAllowed();
+        }
+
+        private static float DragSpan()
+        {
+            return _dragInv ? _invSpan : _floatSpan;
+        }
+
         private static bool TickSheetDrag(Camera cam)
         {
             DossierTabs row = _dossierTabs[GroupCharacter];
             var rootRect = (RectTransform)_root.transform;
             if (_floatDragging)
             {
-                if (Input.GetMouseButton(0) && FloatDragAllowed())
+                if (Input.GetMouseButton(0) && DragAllowed())
                 {
                     RectTransformUtility.ScreenPointToLocalPointInRectangle(rootRect, Input.mousePosition, cam, out Vector2 at);
-                    _float = Mathf.Clamp01(_dragFromFloat + (at.x - _dragFromLocal.x) / _floatSpan);
+                    float to = Mathf.Clamp01(_dragFromFloat + (at.x - _dragFromLocal.x) / DragSpan());
+                    if (_dragInv) { _invFloat = to; } else { _float = to; }
                     Layout();
                     PlaceDropZone();
                     return true;
                 }
                 // let go: where it lands is the setting, and it eases home from here
-                bool allowed = FloatDragAllowed();
-                bool left = _float >= 0.5f;
+                bool allowed = DragAllowed();
+                bool left = (_dragInv ? _invFloat : _float) >= 0.5f;
                 _floatDragging = false;
                 _dragEndedFrame = Time.frameCount;
-                _float = InverseEase(_float);
-                if (allowed)
+                if (_dragInv)
                 {
-                    Settings.SheetFloatLeft.Value = left;
+                    _invFloat = InverseEase(_invFloat);
+                    if (allowed)
+                    {
+                        Settings.InventoryFloatLeft.Value = left;
+                    }
+                    _invSliding = true;
                 }
-                _floatSliding = true;
+                else
+                {
+                    _float = InverseEase(_float);
+                    if (allowed)
+                    {
+                        Settings.SheetFloatLeft.Value = left;
+                    }
+                    _floatSliding = true;
+                }
                 if (allowed && left && !LeftSlotFree())
                 {
                     CloseLeftWindow();
@@ -334,24 +399,46 @@ namespace IslandUI
                     _dragPending = false;
                     return false;
                 }
-                if (Mathf.Abs(Input.mousePosition.x - _dragFromScreen.x) < DragThreshold || !FloatDragAllowed())
+                if (Mathf.Abs(Input.mousePosition.x - _dragFromScreen.x) < DragThreshold || !DragAllowed())
                 {
                     return false;
                 }
                 _dragPending = false;
-                _dragFromFloat = FloatEase();   // where a slide in progress stands
-                _float = _dragFromFloat;
-                _floatSliding = false;
-                _floatDragging = true;
-                if (row != null) { row.CancelPress(); }
-                _sheetPressed = null;   // a row acts on release: it does not now
-                _sheetPressedSub = -1;
+                if (_dragInv)
+                {
+                    _dragFromFloat = InvFloatEase();   // where a slide in progress stands
+                    _invFloat = _dragFromFloat;
+                    _invSliding = false;
+                    _floatDragging = true;
+                }
+                else
+                {
+                    _dragFromFloat = FloatEase();
+                    _float = _dragFromFloat;
+                    _floatSliding = false;
+                    _floatDragging = true;
+                    if (row != null) { row.CancelPress(); }
+                    _sheetPressed = null;   // a row acts on release: it does not now
+                    _sheetPressedSub = -1;
+                }
                 PlaceDropZone();
                 return true;
             }
-            if (Input.GetMouseButtonDown(0) && !_dragging && FloatDragAllowed() && OverSheetHandle(cam)
-                && !(_sheetHot != null && _sheetHot.DrewKind == LineSlider))
+            if (Input.GetMouseButtonDown(0) && !_dragging)
             {
+                if (FloatDragAllowed() && OverSheetHandle(cam)
+                    && !(_sheetHot != null && _sheetHot.DrewKind == LineSlider))
+                {
+                    _dragInv = false;
+                }
+                else if (InvFloatDragAllowed() && OverInvHandle(cam))
+                {
+                    _dragInv = true;
+                }
+                else
+                {
+                    return false;
+                }
                 _dragPending = true;
                 _dragFromScreen = Input.mousePosition;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(rootRect, Input.mousePosition, cam, out _dragFromLocal);
@@ -391,8 +478,9 @@ namespace IslandUI
         // the folder, so it rides the drag.
         private static void PlaceLift()
         {
-            int index = _groupFrame[GroupCharacter];
-            bool on = _floatDragging && index >= 0 && _floatLaidOut;
+            int g = _dragInv ? _invFloatGroup : GroupCharacter;
+            int index = g >= 0 ? _groupFrame[g] : -1;
+            bool on = _floatDragging && index >= 0 && (_dragInv ? _invLaidOut : _floatLaidOut);
             if (!on)
             {
                 if (_lift != null && _lift.gameObject.activeSelf)
@@ -414,12 +502,12 @@ namespace IslandUI
                 _lift.gameObject.SetActive(true);
             }
             RectTransform f = Plates[index].Window.Rect;
-            DossierTabs row = _dossierTabs[GroupCharacter];
+            DossierTabs row = _dragInv ? null : _dossierTabs[GroupCharacter];
             float tabs = row != null && row.Rect.gameObject.activeInHierarchy ? row.Rect.sizeDelta.y : 0f;
             RectTransform r = _lift.rectTransform;
             r.anchorMin = r.anchorMax = Vector2.zero;
             r.pivot = Vector2.zero;
-            r.anchoredPosition = new Vector2(_colX[CharacterColumn] + _floatShiftX + 2.5f, _groupLo[GroupCharacter] - 3.5f);
+            r.anchoredPosition = new Vector2(_colX[CharacterColumn] + FloatShiftX(g) + 2.5f, _groupLo[g] - 3.5f);
             r.sizeDelta = new Vector2(f.sizeDelta.x + 1f, f.sizeDelta.y + tabs * 0.6f);
             r.SetAsFirstSibling();
         }
@@ -430,6 +518,11 @@ namespace IslandUI
         // top rail. The one a let-go would land in is the bright one.
         private static void PlaceDropZone()
         {
+            if (_dragInv)
+            {
+                PlaceInvDropZone();
+                return;
+            }
             int index = _groupFrame[GroupCharacter];
             float w = index >= 0 ? Plates[index].Window.Rect.sizeDelta.x : Slot.Width;
             float top = _groupHi[GroupCharacter];

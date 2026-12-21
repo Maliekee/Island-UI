@@ -284,5 +284,79 @@ namespace IslandUI
             EquipNamesCache[item.name] = result;
             return result;
         }
+
+        // WHO FITS A BODY RACK - the cutting machine, the guillotine, the hook, the toilet
+        // and the rest: the list vanilla's tooltip shows under them (UIManager.ItemDescOpen,
+        // its switch on the item key), asked through the same GameManager checks for every
+        // npcID. Our card replaced that tooltip and had dropped the list, so a body that
+        // does not fit went in and nothing said why (the machine then offers no Startup).
+        // Empty for every other item. Cached with the equip names, keyed apart.
+        internal static string RackTargetNames(ManagersScript mn, ItemData item)
+        {
+            if (mn == null || mn.gameMN == null || mn.npcMN == null || mn.npcMN.npcPrefab == null
+                || mn.randChar == null || item == null)
+            {
+                return "";
+            }
+            System.Func<int, bool> fits = RackCheck(mn.gameMN, item.name);
+            if (fits == null)
+            {
+                return "";
+            }
+            int lang = SaveManager.SaveSettingStatic.lang;
+            if (lang != _equipNamesLang)
+            {
+                EquipNamesCache.Clear();
+                _equipNamesLang = lang;
+            }
+            string cacheKey = "rack:" + item.name;
+            if (EquipNamesCache.TryGetValue(cacheKey, out string cached))
+            {
+                return cached;
+            }
+            var sb = new System.Text.StringBuilder();
+            for (int id = 0; id < mn.npcMN.npcPrefab.Length; id++)
+            {
+                if (!fits(id))
+                {
+                    continue;
+                }
+                string npcName = "";
+                mn.randChar.DefaultNaming(id, ref npcName);
+                if (npcName.Length > 0)
+                {
+                    if (sb.Length > 0)
+                    {
+                        sb.Append(", ");
+                    }
+                    sb.Append(npcName);
+                }
+            }
+            string result = sb.ToString();
+            EquipNamesCache[cacheKey] = result;
+            return result;
+        }
+
+        // vanilla's own key -> check pairs, in its order (UIManager.ItemDescOpen)
+        private static System.Func<int, bool> RackCheck(GameManager g, string key)
+        {
+            switch (key)
+            {
+                case "gen_asswall_00":
+                case "gen_asswall_01":
+                case "gen_asswall_02": return id => g.AssWallNPCCheck(id);
+                case "machine_daruma_01": return id => g.DarumaNPCCheck(id);
+                case "gen_guillotine_01": return id => g.GuillotineNPCCheck(id);
+                case "gen_hanger_01": return id => g.HangerNPCCheck(id);
+                case "gen_hook_01": return id => g.HookNPCCheck(id);
+                case "gen_restrain_01": return id => g.RestrainNPCCheck(id);
+                case "gen_milk_01": return id => g.MilkNPCCheck(id);
+                case "gen_pole_01": return id => g.PoleNPCCheck(id);
+                case "gen_sandbag_01": return id => g.SandBagNPCCheck(id);
+                case "gen_toilet_01": return id => g.ToiletNPCCheck(id);
+                case "gen_horse_01": return id => g.HorseNPCCheck(id);
+                default: return null;
+            }
+        }
     }
 }

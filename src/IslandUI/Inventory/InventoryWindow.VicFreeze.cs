@@ -85,11 +85,37 @@ namespace IslandUI
             }
         }
 
-        // held, and the list was up a moment ago: a window opened under a still
-        // pointer starts from its natural order, not the last place it was held
+        // A wheel or scrollbar drag can consume input for many consecutive frames.
+        // Only leaving the frame releases the rows. Closing, changing views and
+        // loading a scene already clear the snapshot explicitly (ForgetVicHold).
         private static bool VicHoldNow()
         {
-            return ReachOrderHeld() && VicHeldRows.Count > 0 && Time.frameCount - _vicTickFrame <= 2;
+            return VicHoldAt(Input.mousePosition);
+        }
+
+        private static bool VicHoldAt(Vector2 point)
+        {
+            return VicHeldRows.Count > 0 && ReachOrderHeldAt(point);
+        }
+
+        // Read-only samples of the live frame. No pointer moves or scroll changes.
+        internal static string VicHoldProbe()
+        {
+            if (!_reachOpen || RosterView || _reachPanel == null || VicHeldRows.Count == 0)
+            {
+                return "skip open Vicinity with at least one row";
+            }
+            if (!Settings.VicinityHoldOrder.Value) { return "skip hold disabled"; }
+            bool At(float x, float y)
+            {
+                // NormalizedToPoint clamps the outside sample back to the edge.
+                Rect bounds = _reachPanel.rect;
+                Vector2 local = bounds.min + Vector2.Scale(bounds.size, new Vector2(x, y));
+                Vector2 screen = RectTransformUtility.WorldToScreenPoint(_renameCam, _reachPanel.TransformPoint(local));
+                return VicHoldAt(screen);
+            }
+            return $"list={At(.5f, .5f)} bar={At(.96f, .5f)} head={At(.5f, .96f)} "
+                + $"foot={At(.5f, .04f)} outside={At(1.05f, .5f)}";
         }
 
         // BindReach, on the live scan: while the list holds, every row drawn last

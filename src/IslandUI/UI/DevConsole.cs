@@ -276,7 +276,8 @@ namespace IslandUI.UI
 
         private static void ReadKeys()
         {
-            if (FilterInput.RawKeyDown(KeyCode.UpArrow))
+            // a held arrow keeps stepping through the history (KeyRepeat)
+            if (KeyRepeat.Pressed(KeyCode.UpArrow))
             {
                 if (History.Count > 0)
                 {
@@ -292,7 +293,7 @@ namespace IslandUI.UI
                     SetText(History[_historyAt]);
                 }
             }
-            else if (FilterInput.RawKeyDown(KeyCode.DownArrow))
+            else if (KeyRepeat.Pressed(KeyCode.DownArrow))
             {
                 if (_historyAt >= 0)
                 {

@@ -65,7 +65,7 @@ namespace IslandUI
             // as with a person, a failed attempt keeps the item in hand
             if (full)
             {
-                Refuse(18);   // vanilla's "cannot store any more"
+                Refuse(ContainerPolicy.NoRoom(false));
             }
             else if (near)
             {

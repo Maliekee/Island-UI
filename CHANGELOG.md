@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.9.11
+
+A new look for crafting and its search, a tidier Vicinity, and item moves that keep the game's rules on every route. Tested on both the normal game and the beta: the normal game's current build and the beta's December 12 build.
+
+### New
+
+- **Crafting without sections.** A switch beside the sort order lays the recipes out as one continuous list, in either order, and keeps your filters. The section headers are half as tall as before.
+- **The crafting search suggests.** While you type, it offers your words as a search term, the game's recipe groups and the benches in reach, each with how many recipes it finds. A bench wears its own icon there. A pick becomes a chip at the left of the field, so a group, a bench and words narrow the list together. The x clears all of it, and Backspace drops the last chip.
+- **Craft opens on its bench.** Craft on a workbench or a crafting NPC opens the crafting window filtered to what it makes.
+- **Your target's inventory can float left**, like the character sheet. The inventory of a chest, a person or a body you target moves to the free left side with the chip beside its close, or always with **Target inventory to the left** under Settings > Sheets. Drag it by any part that isn't a slot or a button.
+- **Vicinity can group by type** (**Group by type** under Settings > Vicinity): bodies with bodies, chests with chests, each section headed with its count, the nearest first within each.
+- **Vicinity's controls sit beside its search.** **Sources** switches each kind on or off, bodies, loose items on the ground and the harvest included. Beside it are the order, and a button to hide or show empty slots. **Store all** and **Take all** are under **Transfers**, with **Store matches** and **Take matches** for what your search finds. Stack stays where it was.
+- **The roster's Kind sections have names of their own:** Men, Young women, Girls, Women, Boys, Elders and Others, instead of the type of the section's first person, like "Mummy" or "Balphant".
+- **The Fabrication Terminal marks what it takes.** In its storage, the benches it stands for wear the recycler's green rim.
+- **Heavy items are marked.** What counts toward your carry limit, like captives and large animals, wears the game's weight mark on the top edge of its slot, in every Island UI window. Your bag's header shows how many you carry against your limit, like "2/3 carried", and hides when you carry none.
+
+### Improved
+
+- **H drops the item under the pointer** in Island UI's windows, as it does in the game's. It follows your Drop Item key.
+- **Ctrl+click moves items into and out of an open bench's window**, the Fabrication Terminal's included, as the game's Shift+click does.
+- A picked suggestion takes away the partial word it completed: "wea" and Weapon leaves no "wea" behind. A suggestion also comes up for the last word you typed.
+- The suggestions' counts follow the filters already set, and what would find nothing is dimmed.
+- Down on the last suggestion wraps to the first, and a held arrow key keeps moving.
+- A group with nothing in reach no longer shows an empty heading.
+- Closing the left side (crafting, Vicinity and the roster) clears their searches, so each opens on the whole list next time.
+- Vicinity keeps its rows in order while you scroll with the wheel or the scrollbar.
+- A chest's name shows once: on the dock's card, and the window under it just says Inventory.
+- The dock follows what is in a machine you hold: put a person who fits into the cutting machine and Startup is there right away.
+- **Combat markers for people indoors** point to the door of their tent or house, not underground, and the plates stand beside the building with an Inside tag, where they no longer read as its health. From inside a tent, they point out through its door.
+- The enemy plaque shows health and faint in whole numbers.
+- If Island UI is installed twice, the second copy stands down and the log names both, instead of every click running twice.
+- Translations: strings that were missing in some languages are filled in.
+
+### Fixed
+
+- **The crafting list stopped at 500 recipes.** Near a well-stocked Fabrication Terminal, the benches at the end of the list, like the drink maker, were missing. Every bench in reach shows now.
+- **Item moves follow the game's rules on every route.** A captive clicked or dragged into another person's bag went in; now it's refused with the game's "NPCs cannot carry NPCs". A click into your own bags past your carry limit is refused, as in the game. A favourite stays in your bags whichever way you try to move it.
+- **The C key could stop opening crafting**, and the game's other keys with it, as if you were typing, when Island UI shut down while one of its search fields was in use.
+- **The Carved and Spear cursors click with their tip**, not their middle.
+- **Portraits for the Mermaid** and for friends far across the island.
+- **A caged or carried creature's card lists the food it likes** again, for every kind (some, like the old native man, showed none).
+- **The cutting machine and the other body racks** have the game's Fits row again on their card, so you can see who a machine will take.
+- **Benches from other mods**, like the seed craft table: their item slots show in Island UI's window, and the game's own panel no longer covers it.
+- Ctrl+click drops an item at your feet again when your target's window is closed.
+- A recipe link on an item card clears the whole filter when the recipe is hidden by it.
+- **Errors on the normal game** (not the beta): with a pole, rack or other device held on the dock, and using a person or animal item from a bag, broken since 0.9.10.
+
+### Island Ex 0.2.8
+
+- **The music after a respawn starts at your volume.** The game's fade after death brought it back loud for a moment. It's under the existing switch on the Fixes page.
+- **On the normal game** (not the beta), a friend's character sheet opens from the roster again. Island Ex's partner orders stopped it with an error.
+
 ## 0.9.10
 
 The Fabrication Terminal fixed, machines opening in Island UI's windows, and an update that knows your game.

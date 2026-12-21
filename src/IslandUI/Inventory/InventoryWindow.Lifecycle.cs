@@ -61,6 +61,8 @@ namespace IslandUI
             // and the one-second ceiling refills it - but "heals on its own" is
             // what the sentence above says about the pool, and that one did not.
             ReachScan.Clear();
+            ReachGrouped.Clear();
+            VicSections.Clear();
             ReachHeights.Clear();
             InvalidateReachScan();
             _target = null;
@@ -228,7 +230,7 @@ namespace IslandUI
                     Plate plate = pool[p];
                     // a holder's portrait and summary, unless a vicinity bind claimed
                     // the plate this refresh
-                    if (!plate.WasVicinity && (plate.VicMount != null || plate.FreeBack != null))
+                    if (!plate.WasVicinity && (plate.VicMount != null || plate.FreeBack != null || plate.VicSectionName != null))
                     {
                         ShedVicinity(plate);
                     }
@@ -517,6 +519,7 @@ namespace IslandUI
                 new Color32(125, 225, 218, 255));
             Theme.Place(cell.ToolMark, CellBox - StarSize - 0.5f, 0.5f, StarSize, StarSize);
             cell.ToolMark.gameObject.SetActive(false);
+            // the heavy-item mark is made on the first heavy item (PaintHeavy)
             return cell;
         }
 
@@ -685,6 +688,27 @@ namespace IslandUI
             }
             _toggledFrame = Time.frameCount;
             _ownOpen = !_ownOpen;
+        }
+
+        // For the harness (GitHub #37), read-only: the open bench, whether it is
+        // another mod's, whether the game's own container panel shows, and whether
+        // our window stands in for it
+        internal static string BenchPanelProbe()
+        {
+            InventoryManager inv = _mn != null ? _mn.inventory : null;
+            if (inv == null || inv.subInventory == null) { return "skip no inventory"; }
+            InventorySlot open = inv.tmpSubInventory;
+            ItemInfo info = open != null ? open.GetComponent<ItemInfo>() : null;
+            if (open == null || open.type != InventorySlot.Type.Bench || !inv.subInventory.activeSelf)
+            {
+                return "skip no bench open (" + (info != null ? info.itemKey : "-") + ")";
+            }
+            CanvasGroup g = inv.subInventory.GetComponent<CanvasGroup>();
+            bool vanillaShown = g == null || g.alpha > 0.5f;
+            bool ours = _focusShown && ReferenceEquals(Focus(), open);
+            return "bench=" + (info != null ? info.itemKey : "-")
+                + " foreign=" + (info != null && !AggregatedCrafting.IsKnownBench(info.itemKey))
+                + " vanillaShown=" + vanillaShown + " ours=" + ours;
         }
 
         // What the player is dealing with, if it is something we draw. The
@@ -1423,6 +1447,8 @@ namespace IslandUI
             {
                 _held.Count.text = string.Empty;
             }
+            // the weight goes with it, onto the cursor (PaintHeavy)
+            PaintHeavy(_held, filled && ContainerPolicy.Heavy(mn, hover.itemKey), 1f);
         }
 
         // centred on its parent, which follows the pointer

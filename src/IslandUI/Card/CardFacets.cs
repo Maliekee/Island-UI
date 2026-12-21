@@ -133,6 +133,62 @@ namespace IslandUI
                 return y + h;
             }
 
+            // For the harness, read-only: the rows this render set, as their labels
+            // in order, a run of unlabelled rows folded into the label above it
+            // ("Likes x7"). `runLabel`'s run is counted out on its own.
+            internal string Summary(string runLabel, out int rows, out int run)
+            {
+                var sb = new System.Text.StringBuilder();
+                rows = 0;
+                run = 0;
+                string label = null;
+                int n = 0;
+                bool inRun = false;
+                for (int i = 0; i < _cursor && i < _rows.Count; i++)
+                {
+                    if (!_rows[i].Go.activeSelf)
+                    {
+                        continue;
+                    }
+                    rows++;
+                    string l = _rows[i].Label.text;
+                    if (string.IsNullOrEmpty(l) && label != null)
+                    {
+                        n++;
+                    }
+                    else
+                    {
+                        Fold(sb, label, n);
+                        label = string.IsNullOrEmpty(l) ? "-" : l;
+                        n = 1;
+                        inRun = l == runLabel;
+                    }
+                    if (inRun)
+                    {
+                        run++;
+                    }
+                }
+                Fold(sb, label, n);
+                return sb.ToString();
+            }
+
+            private static void Fold(System.Text.StringBuilder sb, string label, int n)
+            {
+                if (label == null)
+                {
+                    return;
+                }
+                if (sb.Length > 0)
+                {
+                    sb.Append('|');
+                }
+                sb.Append(label);
+                if (n > 1)
+                {
+                    sb.Append(" x").Append(n);
+                }
+            }
+
             internal void HideRest()
             {
                 for (int i = _cursor; i < _rows.Count; i++)
@@ -191,6 +247,11 @@ namespace IslandUI
             if (equip.Length > 0)
             {
                 y = stats.SetWrapped(y, Shared.Loc.Get("card.equip", "Equip"), ItemTags.SummarizeNames(equip, 6), Theme.TextCream);
+            }
+            string fits = ItemTags.RackTargetNames(mn, item);
+            if (fits.Length > 0)
+            {
+                y = stats.SetWrapped(y, Shared.Loc.Get("card.fits", "Fits"), ItemTags.SummarizeNames(fits, 6), Theme.TextCream);
             }
             return y;
         }

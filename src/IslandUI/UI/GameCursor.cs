@@ -108,13 +108,31 @@ namespace IslandUI.UI
                 + (software ? "software (any size, one frame of lag)" : "hardware (crisp)"));
         }
 
-        // The click point. An arrow points with its tip (the top-left corner);
-        // everything else is aimed from its middle.
+        // The click point, in pixels from the top-left. A pointed shape clicks
+        // with its tip: the arrows and Carved at the top-left corner, Spear at the
+        // top of its blade (SpearShape's first point, GitHub #33). The crosshair,
+        // the ring and the claw are aimed from their middle.
         private static Vector2 Hotspot(Style style, int size)
         {
-            return style == Style.Arrow || style == Style.ArrowBold
-                ? new Vector2(1f, 1f)
-                : new Vector2(size * 0.5f, size * 0.5f);
+            switch (style)
+            {
+                case Style.Arrow:
+                case Style.ArrowBold:
+                case Style.Carved:
+                    return new Vector2(1f, 1f);
+                case Style.Spear:
+                    return new Vector2(Mathf.Round(SpearShape[0].x * size), 1f);
+                default:
+                    return new Vector2(size * 0.5f, size * 0.5f);
+            }
+        }
+
+        // For the harness, read-only: where a style clicks, as "x,y" in pixels from
+        // the top-left at that size.
+        internal static string HotspotOf(string style, int size)
+        {
+            Vector2 h = Hotspot((Style)System.Enum.Parse(typeof(Style), style, true), size);
+            return h.x.ToString("0") + "," + h.y.ToString("0");
         }
 
         // ---------- generation ----------

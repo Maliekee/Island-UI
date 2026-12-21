@@ -2430,8 +2430,39 @@ namespace IslandUI
                 + " shader=" + (body != null && body.sharedMaterial != null ? body.sharedMaterial.shader.name : "-")
                 + " skA=" + sk.A.ToString("0.##") + " root=" + sk.RootBone.WorldX.ToString("0.#") + "," + sk.RootBone.WorldY.ToString("0.#")
                 + " headBox=" + HeadBoxText(sk)
-                + " turn=" + ((sk.FindBone("head") ?? sk.FindBone("Head")) is Spine.Bone hb ? HeadTurn(sk, hb).ToString("0.#") : "-")
+                + " turn=" + (HeadBone(sk) is Spine.Bone hb ? HeadTurn(sk, hb).ToString("0.#") : "-")
                 + " | bones: " + BoneList(sk);
+        }
+
+        // For the harness (GitHub #27): a friend whose part of the map is switched
+        // off (far away; the Mermaid in her sea) photographed as the roster would -
+        // whether the render ran and how many of its pixels it drew. `npcID` picks
+        // the kind (71 the Mermaid), -1 any far friend. Read-only: it renders into
+        // the snapshots' own texture, which the next snapshot overwrites.
+        internal static string PortraitFarProbe(int npcID)
+        {
+            if (_mn == null || _mn.npcMN == null || _mn.npcMN.friendList == null) { return "skip no friend list"; }
+            CommonStates who = null;
+            foreach (CommonStates c in _mn.npcMN.friendList)
+            {
+                if (c != null && c.anim != null && !c.gameObject.activeInHierarchy && (npcID < 0 || c.npcID == npcID)) { who = c; break; }
+            }
+            if (who == null) { return "skip no far friend" + (npcID >= 0 ? " of npc " + npcID : string.Empty); }
+            bool ok = RenderPortrait(GroupNone, who, true);
+            int drawn = 0;
+            if (ok && _portraitTex[GroupNone] != null)
+            {
+                var read = new Texture2D(PortraitPxW, PortraitPxH, TextureFormat.RGBA32, false);
+                RenderTexture was = RenderTexture.active;
+                RenderTexture.active = _portraitTex[GroupNone];
+                read.ReadPixels(new Rect(0, 0, PortraitPxW, PortraitPxH), 0, 0);
+                read.Apply(false);
+                RenderTexture.active = was;
+                foreach (Color32 p in read.GetPixels32()) { if (p.a > 32) { drawn++; } }
+                Object.Destroy(read);
+            }
+            return "who=" + who.charaName + " npc=" + who.npcID + " active=" + who.gameObject.activeInHierarchy
+                + " render=" + ok + " drawn=" + drawn;
         }
 
         // For the harness: every named character in the scene rendered as the
@@ -2467,7 +2498,7 @@ namespace IslandUI
                 bool ok = RenderPortrait(GroupNone, who[i], upright);
                 names.Append(i).Append(':').Append(who[i].charaName).Append(ok ? "" : "(none)");
                 Spine.Skeleton sk = who[i].anim.skeleton;
-                Spine.Bone hb = sk != null ? sk.FindBone("head") ?? sk.FindBone("Head") : null;
+                Spine.Bone hb = sk != null ? HeadBone(sk) : null;
                 if (upright && hb != null) { names.Append(" turn ").Append(HeadTurn(sk, hb).ToString("0")); }
                 names.Append(' ');
                 if (!ok) { continue; }
@@ -2494,7 +2525,7 @@ namespace IslandUI
 
         private static string HeadBoxText(Spine.Skeleton sk)
         {
-            Spine.Bone head = sk.FindBone("head") ?? sk.FindBone("Head");
+            Spine.Bone head = HeadBone(sk);
             if (head == null) { return "no head bone"; }
             var s = new System.Text.StringBuilder();
             s.Append("head@").Append(head.WorldX.ToString("0.#")).Append(',').Append(head.WorldY.ToString("0.#"));
@@ -2550,9 +2581,22 @@ namespace IslandUI
         {
             Spine.Unity.SkeletonAnimation anim = who.anim;
             Camera main = Camera.main;
-            if (anim == null || anim.skeleton == null || main == null || !anim.gameObject.activeInHierarchy)
+            if (anim == null || anim.skeleton == null || main == null)
             {
                 return false;
+            }
+            // FAR AWAY (GitHub #27): a character whose part of the map is switched
+            // off - a friend across the island, the Mermaid in her sea - has no
+            // renderer the camera can see, so the roster, the dock and the target
+            // window kept an empty frame. Her skeleton is still there: posed now and
+            // its mesh built by hand (what the component's own Update and LateUpdate
+            // would do), and that mesh drawn for our camera alone (FarDraw).
+            bool far = !anim.gameObject.activeInHierarchy;
+            if (far)
+            {
+                if (!anim.valid) { return false; }
+                anim.Update(0f);
+                anim.LateUpdate();
             }
             // FRAMED ON THE HEAD ITSELF: the box around every attachment hung on
             // the head bone or below it (face, eyes, hair), in the pose of this
@@ -2562,7 +2606,7 @@ namespace IslandUI
             // (for some characters the portrait on the sheets came out too small).
             // The box is each rig measuring itself.
             Spine.Skeleton skeleton = anim.skeleton;
-            Spine.Bone head = skeleton.FindBone("head") ?? skeleton.FindBone("Head");
+            Spine.Bone head = HeadBone(skeleton);
             float scale = Mathf.Abs(anim.transform.lossyScale.y);
             Transform view = main.transform;
             Vector2 right = Vector2.right, up = Vector2.up;
@@ -2626,7 +2670,18 @@ namespace IslandUI
             _portraitCam.transform.position = centre - view.forward * 60f;
             _portraitCam.targetTexture = tex;
             _portraitRenderers.Clear();
-            anim.GetComponentsInChildren(false, _portraitRenderers);
+            if (far)
+            {
+                if (!FarDraw(anim))
+                {
+                    _portraitCam.targetTexture = null;
+                    return false;
+                }
+            }
+            else
+            {
+                anim.GetComponentsInChildren(false, _portraitRenderers);
+            }
             _portraitLayers.Clear();
             for (int i = 0; i < _portraitRenderers.Count; i++)
             {
@@ -2663,7 +2718,53 @@ namespace IslandUI
             return true;
         }
 
+        // The bone the portrait frames: the rig's "head" (or "Head") - or, on a rig
+        // whose bones are only numbered (the Mermaid's: bone, bone2 ... GitHub #27),
+        // the bone her "Head" slot, the skull, hangs from. Null for a creature with
+        // neither: the glyph, or the whole rig where that is asked for.
+        private static Spine.Bone HeadBone(Spine.Skeleton skeleton)
+        {
+            Spine.Bone head = skeleton.FindBone("head") ?? skeleton.FindBone("Head");
+            if (head != null) { return head; }
+            Spine.Slot skull = skeleton.FindSlot("Head");
+            return skull != null ? skull.Bone : null;
+        }
+
         private static Light _portraitKey;
+        private static MaterialPropertyBlock _farBlock;
+        private static readonly List<MeshRenderer> _farRenderers = new List<MeshRenderer>();
+
+        // A switched-off character's meshes queued for the portrait camera's next
+        // render, on its layer, with each renderer's own materials and property
+        // block - a renderer the scene does not draw, drawn for this one picture.
+        // False when there is nothing to draw.
+        private static bool FarDraw(Spine.Unity.SkeletonAnimation anim)
+        {
+            if (_farBlock == null) { _farBlock = new MaterialPropertyBlock(); }
+            _farRenderers.Clear();
+            anim.GetComponentsInChildren(true, _farRenderers);
+            int drawn = 0;
+            for (int i = 0; i < _farRenderers.Count; i++)
+            {
+                MeshRenderer r = _farRenderers[i];
+                if (r == null || !r.enabled || !r.gameObject.activeSelf) { continue; }
+                MeshFilter mf = r.GetComponent<MeshFilter>();
+                Mesh mesh = mf != null ? mf.sharedMesh : null;
+                Material[] mats = r.sharedMaterials;
+                if (mesh == null || mats == null || mats.Length == 0) { continue; }
+                r.GetPropertyBlock(_farBlock);
+                Matrix4x4 m = r.transform.localToWorldMatrix;
+                for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                {
+                    Material mat = mats[Mathf.Min(sub, mats.Length - 1)];
+                    if (mat == null) { continue; }
+                    Graphics.DrawMesh(mesh, m, mat, PortraitLayer, _portraitCam, sub, _farBlock, false, false);
+                    drawn++;
+                }
+            }
+            _farRenderers.Clear();
+            return drawn > 0;
+        }
         private static readonly Quaternion PortraitKeyTurn = Quaternion.Euler(12f, -18f, 0f);
 
         // UPRIGHT ON A STILL (Forgejo #53): a body lies as the game lays it, and its

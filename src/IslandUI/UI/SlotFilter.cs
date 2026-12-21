@@ -86,10 +86,10 @@ namespace IslandUI.UI
             if (!field.Alive && !field.Build(_header, mn, "", Theme.FontBody, wellName: well)) return false;
             field.SetPlaceholder(Shared.Loc.Get("slot.filter", "Filter…"));
             if (field.Go.transform.parent != _header) field.Go.transform.SetParent(_header, false);
-            // to the row's end, short of the collapse-all pill: a fixed 120 was sized
-            // when the well still started at the row's left, and once the name stood
-            // before it, it ran under the pill
-            Theme.Place((RectTransform)field.Go.transform, X, 0f, _header.sizeDelta.x - X - reserve, H);
+            // Crafting has no leading icon. Use that space for its grid toggle
+            // and let translated titles fit the narrower title area.
+            float fieldX = occupant == 0 ? 64f : X;
+            Theme.Place((RectTransform)field.Go.transform, fieldX, 0f, _header.sizeDelta.x - fieldX - reserve, H);
             if (!field.Go.activeSelf) field.Go.SetActive(true);
             // crafting is a blueprint (BrowserShell.Sheet.cs), the vicinity the
             // facelift's leather; the roster is the shed's
@@ -129,7 +129,7 @@ namespace IslandUI.UI
                 _title.fontSize = 11.5f;
                 _title.fontStyle = FontStyles.Normal;
                 _title.overflowMode = TextOverflowModes.Overflow;
-                Theme.Place(_title, 0f, 0f, 78f, H);
+                Theme.Place(_title, 0f, 0f, fieldX - 2f, H);
             }
             // every path above set the size it is drawn at
             Theme.FitLanguage(_title, _title.fontSize);
@@ -146,11 +146,8 @@ namespace IslandUI.UI
         private static void VicinityHead(FilterField field)
         {
             float px = Facelift.Px;
-            Theme.Place((RectTransform)field.Go.transform, (333f - HeadX) * px, (19f - HeadY) * px, 405f * px, 32f * px);
-            // the query and count at the roster's size (FontBody), not the design's
-            // 16 and 15 px: the two swap places in the same slot
-            float roster = Theme.FontBody / px;
-            field.Wear("vicinity-filter", Facelift.VicQuery, Facelift.VicHint, Facelift.VicCount, roster, roster);
+            Theme.Place((RectTransform)field.Go.transform, (129f - HeadX) * px, (17f - HeadY) * px, 220f * px, 38f * px);
+            field.Wear("vicinity-filter", Facelift.VicQuery, Facelift.VicHint, Facelift.VicCount, 21f, 16f);
             field.Layout(CountW);
             _icon.enabled = false;
             _card.enabled = false;
@@ -162,7 +159,7 @@ namespace IslandUI.UI
             _title.characterSpacing = 0f;
             _title.color = Facelift.VicInk;
             _title.overflowMode = TextOverflowModes.Overflow;
-            Theme.Place(_title, (27f - HeadX) * px, (23f - HeadY) * px, (333f - 27f - 16f) * px, 24f * px);
+            Theme.Place(_title, (27f - HeadX) * px, (23f - HeadY) * px, 94f * px, 24f * px);
             Theme.FitLanguage(_title, _title.fontSize);
             _rule.enabled = true;
             _rule.color = Facelift.VicFootRule;
@@ -223,6 +220,69 @@ namespace IslandUI.UI
         {
             if (_header != null && _header.parent == owner && _header.gameObject.activeSelf)
                 _header.gameObject.SetActive(false);
+        }
+
+        // A CLOSED SLOT FORGETS ITS SEARCHES. When the left slot empties - the
+        // crafting window, the vicinity and the roster all down, however they were
+        // closed - each of the three fields is cleared as its x clears it: the
+        // typed words, the pinned terms and the window's own tokens (the crafting
+        // window's group and station), so the next open shows the whole list.
+        // Switching tabs inside an open slot keeps each tab's query, and what is
+        // not in the field (sort, grouping, folded sections) is not touched. Read
+        // once a frame from Plugin.Update, before the fields are ticked; a close
+        // and an open in the same frame (a holder's Craft over the vicinity) is
+        // not a close.
+        private static bool _slotWasOpen;
+
+        internal static void ForgetOnClose(ManagersScript mn)
+        {
+            if (mn == null || !mn.allSet || mn.uiMN == null)
+            {
+                return;
+            }
+            bool open = SlotOpen(mn);
+            if (_slotWasOpen && !open)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    FilterField field = For(i);
+                    if (field.CanClear || field.IsFocused)
+                    {
+                        field.PressClear();
+                    }
+                }
+            }
+            _slotWasOpen = open;
+        }
+
+        private static bool SlotOpen(ManagersScript mn)
+        {
+            return (mn.uiMN.craftPanel != null && mn.uiMN.craftPanel.activeSelf) || InventoryWindow.ReachOpen;
+        }
+
+        // ---------- the harness's doors (smoke scenario search-clears-on-close) ----------
+
+        // What stands in a window's field, read whether the window is up or not:
+        // "query=\"...\" pins=N x=yes|no" (x: anything for the cross to clear,
+        // the window's own tokens included). Occupant 0 crafting, 1 the vicinity,
+        // 2 the roster.
+        internal static string SearchOf(int occupant)
+        {
+            FilterField field = For(occupant);
+            return "pins=" + field.PinnedCount + " x=" + (field.CanClear ? "yes" : "no")
+                + " query=\"" + field.Query + "\"";
+        }
+
+        // Types the words into a window's field, as the keyboard would
+        internal static string HarnessType(int occupant, string words)
+        {
+            FilterField field = For(occupant);
+            if (!field.Alive)
+            {
+                return "no field";
+            }
+            field.Field.text = words ?? "";
+            return SearchOf(occupant);
         }
     }
 }

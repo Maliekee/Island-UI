@@ -25,6 +25,11 @@ namespace IslandUI
         [HarmonyPostfix]
         private static void CraftableCheckSlot_Postfix(InventoryManager __instance, int slotID)
         {
+            // the custom view lists past the vanilla grid's last button: no text to set
+            if (slotID < 0 || 100 + slotID >= __instance.itemSlot.Length)
+            {
+                return;
+            }
             if (!StackTexts.TryGetValue(slotID, out Text text) || text == null)
             {
                 Transform stackText = __instance.itemSlot[100 + slotID].transform.Find("stack");

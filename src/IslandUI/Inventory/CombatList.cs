@@ -61,7 +61,7 @@ namespace IslandUI
             internal float HitAt;      // Time.time of your last hit on it
             internal bool OnYou;       // in battler this frame
             internal float LiveAt;     // the last time it was hit-fresh or on you, alive
-            internal float Distance;   // from the player across the ground, m
+            internal float Distance;   // from the player across the ground to where they are seen (InventoryWindow.SeenAt: their door, indoors), m
             internal bool Marked;      // drawn with a marker (CombatMarkers sets it)
             internal int Seen;         // the frame battler last listed it
             internal int Tier;         // FightTier to SummonTier, this frame
@@ -212,7 +212,7 @@ namespace IslandUI
                 }
                 e.OnYou = e.Seen == _frame;
                 if (e.OnYou) { onYou++; e.Mine = true; }
-                Vector3 d = e.Who.transform.position - from;
+                Vector3 d = InventoryWindow.SeenAt(e.Who, out _) - from;
                 d.y = 0f;
                 e.Distance = d.magnitude;
                 bool live = e.Alive && e.Who.gameObject.activeInHierarchy && (e.OnYou || e.Hit(_now) || e.Sided(_now));
@@ -584,7 +584,7 @@ namespace IslandUI
                     Drop(i, Friends, FriendByWho);
                     continue;
                 }
-                Vector3 d = e.Who.transform.position - from;
+                Vector3 d = InventoryWindow.SeenAt(e.Who, out _) - from;
                 d.y = 0f;
                 e.Distance = d.magnitude;
             }
@@ -599,7 +599,7 @@ namespace IslandUI
                 CommonStates c = people[i];
                 // one you struck is on the enemies' list, and wears its marker there
                 if (!Fighting(c, player) || ByWho.ContainsKey(c)) { continue; }
-                Vector3 d = c.transform.position - from;
+                Vector3 d = InventoryWindow.SeenAt(c, out _) - from;
                 d.y = 0f;
                 if (d.sqrMagnitude > FriendReach * FriendReach) { continue; }
                 NPCMove.ActType act = c.nMove.actType;

@@ -212,7 +212,7 @@ namespace IslandEx
                 return;
             }
             ManagersScript mn = Managers();
-            if (mn == null || mn.gameMN == null || !mn.gameMN.IsPlayer(common) || mn.gameMN.IsCurrentPlayer(common)
+            if (mn == null || mn.gameMN == null || !mn.gameMN.IsPlayer(common) || Shared.GameCompat.IsPlayed(mn.gameMN, common)
                 || (common.employ != CommonStates.Employ.Friend && common.employ != CommonStates.Employ.Favorite))
             {
                 return;
@@ -260,7 +260,7 @@ namespace IslandEx
             {
                 who.nMove.actType = NPCMove.ActType.Idle;
             }
-            mn.npcMN.RemoveFollow(who);
+            Shared.GameCompat.RemoveFollow(mn.npcMN, who);
             return true;
         }
 

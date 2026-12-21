@@ -46,7 +46,7 @@ namespace IslandUI
                 return; // custom view renders its own section headers
             }
             ResetInserts();
-            if (id != 0 || Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.None)
+            if (id != 0 || Settings.RecipesFlat)
             {
                 return;
             }

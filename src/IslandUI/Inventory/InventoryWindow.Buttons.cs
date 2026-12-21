@@ -9,32 +9,6 @@ namespace IslandUI
     // InventoryWindow — The heading controls and button row.
     internal static partial class InventoryWindow
     {
-        // One line that answers the whole question before anything is opened: how
-        // many containers hold it, out of how many are in reach, and how many of
-        // the thing there are. The by-item view needed a card and a jump-link to
-        // say the same. A cap that only counts is a wall; one that names the way
-        // out of itself is a prompt.
-        // D44. Verbs, as painted glyphs on the game's own button tile - the
-        // family behind ui_carry_button, ui_setting, ui_list, ui_move. That family
-        // is real, which is the whole difference from the container icons deleted
-        // three days earlier: those were three DIFFERENT languages sharing a
-        // gutter (line-art type glyph, photographic item sprite, line art again),
-        // and no fourth existed to replace them with. This is one language, and it
-        // is already the game's answer to "this is a button".
-        //
-        // Which is also why the toggles beside them stay words. A row of seven
-        // words where three toggle and three act reads as one undifferentiated
-        // list; state in type and verbs in paint separates them without a divider,
-        // a colour or a box.
-        //
-        // ONE VERB NOW. The gear that sat beside the cart
-        // raised a panel holding the family filter; that filter lives in the
-        // mod's settings window (Tab -> Island UI, SettingsWindow.cs) and the
-        // gear and its panel are gone. "Nothing hides the gear" was the rule
-        // that kept the only way back to the filter on screen; the settings
-        // window is that way back now, and nothing hides the game's menu.
-        // ...AND NONE NOW: the vicinity window has no stack-all button. G and the button on your own bags remain
-        // the way to sweep; the heading row is the filter's alone.
         private static readonly string[] ButtonSprites = { };
 
         private static Image _hotButton;
@@ -63,6 +37,10 @@ namespace IslandUI
                 _slotBottom + (_reachPanel != null ? _reachPanel.rect.height : _slotH) - Slot.PadTop, dark: false, occupant: RosterView ? 2 : 1))
             {
                 return;
+            }
+            if (!RosterView && _reachFootBound)
+            {
+                PlaceVicControls();
             }
             // THE COUNT SPEAKS ONLY FOR THE FILTER, and the same way in every
             // window that holds the field (crafting, the vicinity, the roster):

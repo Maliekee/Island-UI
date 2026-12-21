@@ -91,7 +91,7 @@ namespace IslandUI
             int moved = MoveStack(inv, hand, store.slots, store.slots.Length, false, out ItemData data);
             if (moved == 0)
             {
-                Refuse(18);   // vanilla's "cannot store any more"
+                Refuse(ContainerPolicy.NoRoom(false));
                 return;
             }
             if (string.IsNullOrEmpty(hand.itemKey))

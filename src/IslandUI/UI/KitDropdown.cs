@@ -32,7 +32,7 @@ namespace IslandUI.UI
         private const float SubSize = 5.8f;
         private const float PadX = 6f;
         private const float ListPad = 6f;     // the walnut plank's 18px border
-        private const float ChevronW = 7.5f;  // kit_chevron is 24x16px
+        private const float ChevronW = 7.5f;
         private const float ChevronH = 5f;
         private const float PressDrop = 0.6f; // "text 2px down"
 
@@ -144,9 +144,11 @@ namespace IslandUI.UI
             }
             Theme.Place(d._label, textX, 0f, width - textX - PadX - ChevronW - Theme.Gap, Height);
 
-            Image chevron = Theme.KitImage(go.transform, "Chevron", "kit_chevron", 0, type);
+            Image chevron = Theme.KitImage(go.transform, "Chevron", Theme.FoldMark, 0, type);
             d._chevron = chevron;
-            Theme.Place(chevron, width - PadX - ChevronW, (Height - ChevronH) * 0.5f, ChevronW, ChevronH);
+            var arrow = Theme.Place(chevron, 0f, 0f, ChevronW, ChevronH);
+            arrow.pivot = new Vector2(0.5f, 0.5f);
+            arrow.anchoredPosition = new Vector2(width - PadX - ChevronW * 0.5f, -Height * 0.5f);
 
             var listGo = Owned.New(name + "_List");
             listGo.transform.SetParent(listParent != null ? listParent : parent, false);
@@ -376,6 +378,7 @@ namespace IslandUI.UI
                 return;
             }
             IsOpen = false;
+            if (_chevron != null) _chevron.rectTransform.localRotation = Quaternion.identity;
             _pressedRow = -1;
             _hotRow = -1;
             OpenLists.Remove(this);
@@ -406,6 +409,7 @@ namespace IslandUI.UI
         private void Open()
         {
             IsOpen = true;
+            _chevron.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
             _hotRow = -1;
             PaintRows();
             // the list hangs from the face wherever the face is now: its

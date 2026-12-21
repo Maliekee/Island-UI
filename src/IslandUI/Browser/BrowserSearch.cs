@@ -60,65 +60,37 @@ namespace IslandUI
             if (id == 0)
             {
                 UnfilteredInnate = baseRecipes;
+                BrowserShell.TakeStationAsk(mn, __instance, baseRecipes);
             }
-            if (!BrowserShell.Filter.Active)
+            CraftGroups.Group? only = BrowserShell.GroupToken;
+            int? bench = BrowserShell.BenchToken;
+            if (!BrowserShell.Filter.Active && only == null && bench == null)
             {
                 data.craftInfo = baseRecipes;
                 return;
             }
-            // The matching itself is UI.SearchSurface's: multi-term AND over the
-            // localized name, the key, the tips and ItemTags. It was written here
-            // and moved there so the vicinity window answers the same word the
-            // same way -- two windows disagreeing about what "iron" means would be
-            // a worse bug than either of them lacking search.
-            // A bench's or a crafter's name finds everything it makes
-            // ("iron workbench" lists every item crafted at that workbench).
             HashSet<int> benches = BenchesNamed(mn, id, baseRecipes);
             bool bySource = Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.SourceBench
                 || Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.None;
             var filtered = new List<CraftInfo>();
-            for (int i = 0; i < baseRecipes.Length; i++)
+            foreach (CraftInfo recipe in baseRecipes)
             {
-                CraftInfo recipe = baseRecipes[i];
-                if (recipe == null)
-                {
-                    continue;
-                }
+                if (recipe == null) { continue; }
                 ItemData item = mn.itemMN.FindItem(recipe.name);
-                if (item == null)
+                if (item == null || !Matches(mn, recipe, item, benches, only, bench, out CraftInfo alternate, out int panel))
                 {
                     continue;
                 }
-                if (BrowserShell.Filter.MatchesItem(mn, item))
+                // Only the grid assigns a recipe to a different station. A preview
+                // must never change which recipe an existing cell would craft.
+                if (bySource && alternate != null)
+                {
+                    AggregatedCrafting.SourceOf[alternate] = panel;
+                    filtered.Add(alternate);
+                }
+                else
                 {
                     filtered.Add(recipe);
-                    continue;
-                }
-                if (benches.Count == 0)
-                {
-                    continue;
-                }
-                if (benches.Contains(SourcePanel(recipe)))
-                {
-                    filtered.Add(recipe);
-                    continue;
-                }
-                // Made at the named bench too, but listed under another source:
-                // the aggregation keeps one recipe per item, by hand first. List
-                // the named bench's own recipe under its header instead, so the
-                // header says why it matched - and crafting it crafts that one.
-                CraftInfo there = OfferedAt(mn, benches, recipe.name, out int panel);
-                if (there != null)
-                {
-                    if (bySource)
-                    {
-                        AggregatedCrafting.SourceOf[there] = panel;
-                        filtered.Add(there);
-                    }
-                    else
-                    {
-                        filtered.Add(recipe);
-                    }
                 }
             }
             if (bySource && benches.Count > 0)
@@ -133,7 +105,26 @@ namespace IslandUI
         internal static string HandLabel => Shared.Loc.Get("craft.section.by_hand", "By hand");
         private static string HandWords => "by hand basic " + HandLabel.ToLowerInvariant();
 
-        private static int SourcePanel(CraftInfo recipe)
+        // The grid and picker share all matching rules. A station token scopes
+        // the assigned source strictly. Without it a typed station name can
+        // also find another version of a recipe normally listed under By hand.
+        internal static bool Matches(ManagersScript mn, CraftInfo recipe, ItemData item,
+            HashSet<int> named, CraftGroups.Group? group, int? station, out CraftInfo alternate, out int panel)
+        {
+            alternate = null;
+            panel = SourcePanel(recipe);
+            if ((station.HasValue && station.Value != panel)
+                || (group.HasValue && CraftGroups.Of(mn, recipe) != group.Value))
+            {
+                return false;
+            }
+            if (BrowserShell.Filter.MatchesItem(mn, item) || named.Contains(panel)) { return true; }
+            if (station.HasValue || named.Count == 0) { return false; }
+            alternate = OfferedAt(mn, named, recipe.name, out panel);
+            return alternate != null;
+        }
+
+        internal static int SourcePanel(CraftInfo recipe)
         {
             return AggregatedCrafting.SourceOf.TryGetValue(recipe, out int panel) ? panel : 0;
         }
@@ -141,7 +132,7 @@ namespace IslandUI
         // The panels this list was built from - by hand, the benches and crafters
         // nearby, the one bench opened on its own - whose owner's name holds
         // every term of the query.
-        private static HashSet<int> BenchesNamed(ManagersScript mn, int id, CraftInfo[] recipes)
+        internal static HashSet<int> BenchesNamed(ManagersScript mn, int id, CraftInfo[] recipes)
         {
             var named = new HashSet<int>();
             var panels = new HashSet<int>(AggregatedCrafting.LastPanelIDs);
@@ -285,6 +276,15 @@ namespace IslandUI
         internal static void LanguageChanged()
         {
             CraftLazyFill.InvalidateUnchangedCache();
+            _refillAt = Time.unscaledTime;
+        }
+
+        // the group token came or went: the list is refilled at once, the words
+        // the pick cleared from the field included (no typing pause to wait for)
+        internal static void GroupChanged()
+        {
+            CraftLazyFill.InvalidateUnchangedCache();
+            _sawVersion = BrowserShell.Filter.Version;
             _refillAt = Time.unscaledTime;
         }
 

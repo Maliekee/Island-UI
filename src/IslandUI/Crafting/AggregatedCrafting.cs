@@ -72,12 +72,32 @@ namespace IslandUI
             for (int i = 0; i < slots.Length; i++)
             {
                 ItemSlot slot = slots[i];
-                if (slot != null && slot.stack > 0 && PanelOf(slot.itemKey) is int panel
-                    && panel != 0 && panel != TerminalPanel)
+                if (slot != null && slot.stack > 0 && TerminalTakes(slot.itemKey))
                 {
-                    result.Add(panel);
+                    result.Add(PanelOf(slot.itemKey));
                 }
             }
+        }
+
+        // An item that WORKS in the terminal: a bench whose recipes it merges when the
+        // bench is stored in it (anything else just sits there). The rule
+        // TerminalBenches reads, and the one the terminal's green rim shows
+        // (InventoryWindow, like the recycler's). Read-only: the harness asks it too.
+        internal static bool TerminalTakes(string itemKey)
+        {
+            int panel = PanelOf(itemKey);
+            return panel != 0 && panel != TerminalPanel;
+        }
+
+        // A Fabrication Terminal's own container.
+        internal static bool IsTerminal(InventorySlot container)
+        {
+            if (container == null)
+            {
+                return false;
+            }
+            ItemInfo info = container.GetComponent<ItemInfo>();
+            return info != null && info.itemKey == TerminalKey;
         }
 
         // A panel with recipes to read: inside craftData, with its array.
@@ -85,6 +105,36 @@ namespace IslandUI
         {
             CraftManager.CraftData[] data = mn.craftMN.craftData;
             return panelID >= 0 && panelID < data.Length && data[panelID] != null ? data[panelID].craftInfo : null;
+        }
+
+        // The station value a holder's recipes are listed under in the built menu:
+        // its own panel while any recipe of the menu came from it, else By hand (0)
+        // when every recipe it has is a By hand one (the hand bench), else none.
+        internal static int? StationOf(ManagersScript mn, int panelID, CraftInfo[] menu, System.Predicate<CraftInfo> offered)
+        {
+            if (menu == null || panelID == 0 || panelID == TerminalPanel) { return null; }
+            for (int i = 0; i < menu.Length; i++)
+            {
+                if (menu[i] != null && SourceOf.TryGetValue(menu[i], out int source) && source == panelID && offered(menu[i]))
+                {
+                    return panelID;
+                }
+            }
+            CraftInfo[] own = RecipesOf(mn, panelID);
+            if (own == null || own.Length == 0 || _pristine == null) { return null; }
+            var hand = new HashSet<string>();
+            foreach (CraftInfo recipe in _pristine) { if (recipe != null) { hand.Add(recipe.name); } }
+            foreach (CraftInfo recipe in own)
+            {
+                if (recipe != null && !hand.Contains(recipe.name)) { return null; }
+            }
+            return 0;
+        }
+
+        // The panel a crafter's Craft opens (vanilla's NPCMenuOpen switch), 0 for none
+        internal static int CrafterPanel(CommonStates npc)
+        {
+            return npc != null && NpcPanels.TryGetValue(npc.npcID, out int panel) ? panel : 0;
         }
 
         private static CraftInfo[] _pristine;
@@ -190,7 +240,20 @@ namespace IslandUI
         // another mod's and stays on the game's path (VanillaContainerUI).
         internal static bool IsKnownBench(string benchKey)
         {
-            return benchKey != null && BenchPanels.ContainsKey(benchKey);
+            return benchKey != null && BenchPanels.ContainsKey(benchKey) && !PosedForeign.Contains(benchKey);
+        }
+
+        // For the harness (GitHub #37): a game bench made to pose as another mod's,
+        // so the foreign-bench path can be tested without installing a mod. Empty
+        // unless the harness fills it; kept for the session.
+        private static readonly HashSet<string> PosedForeign = new HashSet<string>();
+
+        internal static string HarnessPoseForeign(string benchKey, bool on)
+        {
+            if (string.IsNullOrEmpty(benchKey) || !BenchPanels.ContainsKey(benchKey)) { return "no game bench " + benchKey; }
+            if (on) { PosedForeign.Add(benchKey); } else { PosedForeign.Remove(benchKey); LearnedBenches.Remove(benchKey); }
+            _panelToBenchKey = null;
+            return benchKey + (on ? " poses as another mod's bench" : " is the game's again");
         }
 
         // ---------- benches other mods add (GitHub #22) ----------
@@ -486,6 +549,16 @@ namespace IslandUI
             ManagersScript mn = MnRef(__instance);
             if (mn == null || CraftLazyFill.ShouldSkip(mn, id))
             {
+                return;
+            }
+            // THE CUSTOM VIEW HAS NO 500 BUTTONS: it draws rows from a scrolling
+            // pool, so every recipe in reach is shown. Clamping it cut whole
+            // sections off the end - a Fabrication Terminal full of benches merges
+            // ~840 recipes, and the benches past the 500th (the drink maker among
+            // them) vanished. Only the vanilla grid, with its fixed buttons, clamps.
+            if (id == 0 && Settings.CustomGrid.Value)
+            {
+                _lastDropWarned = 0;
                 return;
             }
             CraftManager.CraftData data = mn.craftMN.craftData[id];

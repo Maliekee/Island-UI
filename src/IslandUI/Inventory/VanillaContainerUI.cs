@@ -189,6 +189,18 @@ namespace IslandUI
                 || container.type == InventorySlot.Type.Recycle;
         }
 
+        // ANOTHER MOD'S BENCH, VIEWED (GitHub #37). Its load stays the game's, so the
+        // mod's own wiring runs (GitHub #22) - but its storage strip is drawn in our
+        // window from the game's mirror, as a rack is (ContainerPolicy.IsViewedRack),
+        // and the game's container panel is hidden while we stand in for it: Kringe's
+        // seed craft table opened that panel over our crafting window. The mirror
+        // stays the game's, so whatever the mod reads from it is still there.
+        internal static bool IsViewedForeignBench(InventorySlot c)
+        {
+            return c != null && c.type == InventorySlot.Type.Bench && c.slots != null && c.slots.Length > 0
+                && Settings.CustomGrid.Value && ForeignBench(c);
+        }
+
         // A Type.Bench whose item key neither the game's bench switch nor a
         // registration knows. A bench with no ItemInfo, and the last boss's
         // scene bench, stay as they were.

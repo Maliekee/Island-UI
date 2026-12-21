@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
-using MadIsland.FreeMode;
 
 namespace IslandUI
 {
@@ -164,7 +163,7 @@ namespace IslandUI
         {
             Look();
             if (mn == null || mn.inventory == null || !Is(machine) || _now == null
-                || FreeCoopSession.NetworkScene(machine) || FreeCoopSession.FacilityBusy(machine))
+                || Shared.GameCompat.CoopHolds(machine))
             {
                 return false;
             }

@@ -30,7 +30,7 @@ namespace IslandUI
     {
         public const string PluginGuid = "madisland.islandui";
         public const string PluginName = "Island UI";
-        public const string PluginVersion = "0.9.10";
+        public const string PluginVersion = "0.9.11";
 
         internal static ManualLogSource Log;
 
@@ -64,9 +64,47 @@ namespace IslandUI
             }
         }
 
+        // ONE ISLAND UI PER PROCESS. A second copy of the DLL under
+        // plugins/ (a zip extracted twice, a nested restore) can load a second Island UI
+        // beside the first: both poll input, so every bag click runs twice - pick up, then
+        // put back - and nothing says why. The first instance claims a slot in the
+        // AppDomain, which every assembly shares (statics do not: each copy has its own);
+        // a later Awake that finds the claim held by a live instance logs one warning and
+        // does nothing else. A hot reload's predecessor is destroyed before its successor
+        // wakes, so the successor finds a dead claim and takes it over.
+        private const string SoloSlot = PluginGuid + ".instance";
+        private bool _stoodDown;
+
+        private bool StandDownForAnother()
+        {
+            var held = System.AppDomain.CurrentDomain.GetData(SoloSlot) as BaseUnityPlugin;
+            if (held != null && !ReferenceEquals(held, this))     // Unity's null: destroyed is free
+            {
+                Log.LogWarning($"{PluginName}: another {PluginName} is already running "
+                    + $"(v{held.Info?.Metadata?.Version} from {Where(held)}); "
+                    + $"this copy (v{PluginVersion} from {Where(this)}) stands down and does nothing. "
+                    + "Two copies of the mod are installed: delete one.");
+                return true;
+            }
+            System.AppDomain.CurrentDomain.SetData(SoloSlot, this);
+            return false;
+        }
+
+        // a hot-loaded copy has no file behind it
+        private static string Where(BaseUnityPlugin plugin)
+        {
+            string path = plugin.Info?.Location;
+            return string.IsNullOrEmpty(path) ? "memory, loaded by the test harness" : path;
+        }
+
         private void Awake()
         {
             Log = Logger;
+            if (StandDownForAnother())
+            {
+                _stoodDown = true;      // _running stays false: Update, LateUpdate, the scene hook idle
+                return;
+            }
             Enabled = Config.Bind("General", "Enabled", true,
                 "Turns Island UI on or off. Takes effect the next time the game starts; the menu on the mod's icon on the title screen also switches it.");
             _running = Enabled.Value;
@@ -281,6 +319,8 @@ namespace IslandUI
             // the console first: whether it owns the keyboard is the first thing
             // FilterInput asks
             UI.DevConsole.Tick(Mn);
+            // a slot closed last frame lets go of its searches before they are read
+            UI.SlotFilter.ForgetOnClose(Mn);
             // BEFORE the windows that read a query: the input owner decides
             // whether anything is focused this frame, and a window reading that one
             // frame stale flickers on the first keystroke of every filter.
@@ -486,6 +526,14 @@ namespace IslandUI
 
         private void OnDestroy()
         {
+            if (_stoodDown)
+            {
+                return;     // it installed nothing, and the badge and slot are the other's
+            }
+            if (ReferenceEquals(System.AppDomain.CurrentDomain.GetData(SoloSlot), this))
+            {
+                System.AppDomain.CurrentDomain.SetData(SoloSlot, null);
+            }
             Application.quitting -= OnQuitting;
             if (_quitting)
             {
@@ -556,6 +604,9 @@ namespace IslandUI
             // 2. nothing of ours stays subscribed to anything that outlives us
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
             UI.DevConsole.Teardown();
+            // ...and the game's typing flag, if a field of ours holds it
+            try { UI.FilterInput.Release(Mn); }
+            catch (System.Exception e) { Log.LogWarning("Teardown: typing flag threw: " + e); }
             if (reload)
             {
                 Shared.TitleBadge.Remove();

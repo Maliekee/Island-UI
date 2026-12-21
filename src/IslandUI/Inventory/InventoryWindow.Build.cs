@@ -184,7 +184,8 @@ namespace IslandUI
                     _footSets[GroupBag] = PropAspects;
                     _footShown[GroupBag] = false;
                     BindGroupFrame(GroupBag, CharacterColumn);
-                    NameLeather(GroupBag, name);
+                    // docked, the card names them (GitHub #31): the head is the door's word alone
+                    NameLeather(GroupBag, Settings.TheUnit.Value ? null : name);
                     bool hasSlots = npc.bag != null && npc.bag.slots != null && npc.bag.slots.Length > 0;
                     {
                         // the bag's three at the window's foot, bound first so the
@@ -289,7 +290,10 @@ namespace IslandUI
                 }
                 _footSets[GroupCharacter] = PropAspects;   // empty: a thing has no tabs
                 BindGroupFrame(GroupCharacter, CharacterColumn);
-                NameLeather(GroupCharacter, ChestTitle(chest));
+                // NAMED ONCE (GitHub #31): docked, the dock's card right under the
+                // window names the chest ("Iron Chest · yours"), so the head says
+                // only "Inventory" - the door that opened it - and not the name again
+                NameLeather(GroupCharacter, docked ? null : ChestTitle(chest));
                 ItemInfo chestProp = chest.GetComponent<ItemInfo>();
                 if (docked && !ReachRule.LiveProp(_mn, chestProp))
                 {
@@ -503,6 +507,7 @@ namespace IslandUI
             _reachScroll = 0f;
             _reachAnchor = null;
             ReachOrder.Clear();
+            CloseVicMenu();
             ForgetVicHold();
             _forceRefresh = true;
             _nextRefresh = 0f;
@@ -531,6 +536,7 @@ namespace IslandUI
             }
             _reachScroll = 0f;
             _reachAnchor = null;
+            CloseVicMenu();
             ForgetVicHold();
             _nextRefresh = 0f;
             if (IsOpen)
@@ -597,7 +603,7 @@ namespace IslandUI
             var found = new List<InventorySlot>();
             if (Settings.ShowNearby.Value && _mn.gameMN.pMove != null)
             {
-                ScanReach(found);
+                ScanReach(found, forDisplay: true);
             }
             // THE LIST FREEZES WHOLE while the pointer is on it (Forgejo #237): rows
             // gone out of range or gone altogether hold their places (VicFreeze.cs)
@@ -678,7 +684,7 @@ namespace IslandUI
             // viewport gives up its height, as the roster's control row does
             EnsureReachFoot();
             float capH = Mathf.Max(CellPitch, (slot ? SlotViewHeight()
-                : NearbyMaxHeight) - ReachFootH() - memberGap);
+                : NearbyMaxHeight) - VicFootH - memberGap);
             EnsureReachContent();
 
             // Which bands the window can actually reach, from the heights the
@@ -692,6 +698,10 @@ namespace IslandUI
             var lean = new bool[found.Count];
             for (int i = 0; i < found.Count; i++)
             {
+                if (SectionAt(found, i) != SectionAt(found, i - 1))
+                {
+                    walk += VicSectionH;
+                }
                 float h;
                 if (!ReachHeights.TryGetValue(found[i].GetInstanceID(), out h))
                 {
@@ -715,7 +725,7 @@ namespace IslandUI
                 if (frozen == FrozenGone)
                 {
                     BindGoneRow(chest, lean[i], cols);
-                    ReachHeights[chest.GetInstanceID()] = ReachPlates[_reachPlatesUsed - 1].Height;
+                    ReachHeights[chest.GetInstanceID()] = ReachPlates[_reachPlatesUsed - 1].Window.Rect.sizeDelta.y;
                     ReachOrder.Add(chest);
                     continue;
                 }
@@ -749,6 +759,7 @@ namespace IslandUI
                     _nearbyShown++;
                 }
             }
+            BindVicSections();
             _bindingReach = false;
             _reachMs = (Time.realtimeSinceStartup - reachBegan) * 1000f;
 

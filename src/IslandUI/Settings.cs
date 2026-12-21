@@ -33,6 +33,8 @@ namespace IslandUI
         // ---------- [Browser] ----------
         internal static ConfigEntry<bool> CustomGrid;
         internal static ConfigEntry<RecipeGrouping> GroupRecipesBy;
+        internal static ConfigEntry<bool> FlatRecipes;
+        internal static bool RecipesFlat => FlatRecipes.Value || GroupRecipesBy.Value == RecipeGrouping.None;
         internal static ConfigEntry<float> ScrollSpeed;
 
         // ---------- [Card] ----------
@@ -53,12 +55,14 @@ namespace IslandUI
         internal static ConfigEntry<ContainerPolicy.FamilyMode> ReachMaterials;
         internal static ConfigEntry<ContainerPolicy.FamilyMode> ReachChests;
         internal static ConfigEntry<ContainerPolicy.FamilyMode> ReachBreeding;
+        internal static ConfigEntry<ContainerPolicy.FamilyMode> ReachHarvest;
         internal static ConfigEntry<ContainerPolicy.FamilyMode> ReachBenches;
         internal static ConfigEntry<ContainerPolicy.FamilyMode> ReachBags;
         internal static ConfigEntry<ContainerPolicy.FamilyMode> ReachBodies;
         internal static ConfigEntry<ContainerPolicy.FamilyMode> ReachGround;
         internal static ConfigEntry<bool> ShowNearby;
         internal static ConfigEntry<bool> VicinityCompact;
+        internal static ConfigEntry<bool> VicinityGroupByType;
         internal static ConfigEntry<bool> VicinityHoldOrder;
         internal static ConfigEntry<KeyCode> ReachKey;
         internal static ConfigEntry<bool> StatusOnColumn;
@@ -81,6 +85,7 @@ namespace IslandUI
         internal static ConfigEntry<bool> ContainersOpen;
         internal static ConfigEntry<bool> ContainerCloseUntargets;
         internal static ConfigEntry<bool> SheetFloatLeft;
+        internal static ConfigEntry<bool> InventoryFloatLeft;
         internal static ConfigEntry<KeyCode> SheetKey;
         internal static ConfigEntry<bool> TargetRing;
         internal static ConfigEntry<float> TargetRingScale;
@@ -124,7 +129,9 @@ namespace IslandUI
             CustomGrid = cfg.Bind("Browser", "CustomGrid", true,
                 "Show recipes in Island UI's crafting grid. Bench menus keep the game's grid. Off = the game's grid everywhere.");
             GroupRecipesBy = cfg.Bind("Browser", "GroupRecipesBy", RecipeGrouping.SourceBench,
-                "How recipes are grouped under headings: SourceBench (your own recipes first, then each bench in reach), GameGroup (the game's recipe groups: Facility, Weapon, Costume, Decoration, Food, Other), ItemType (the game's item categories) or None (the game's order, no headings). The switch beside the crafting window's filter picks SourceBench or GameGroup.");
+                "Recipe order: SourceBench (by hand, then benches and crafters), GameGroup (the game's six recipe groups), ItemType (item categories) or None (legacy flat bench order).");
+            FlatRecipes = cfg.Bind("Browser", "FlatRecipes", false,
+                "Show a continuous grid without headings, keeping the chosen recipe order.");
             ScrollSpeed = cfg.Bind("Browser", "ScrollSpeed", 2f,
                 "Mouse-wheel speed in the crafting window: rows moved per wheel notch. Higher scrolls faster.");
 
@@ -156,19 +163,23 @@ namespace IslandUI
             InventoryKey = cfg.Bind("Inventory", "WindowKey", KeyCode.B,
                 "Opens and closes the inventory window. None = no key.");
             ReachMaterials = cfg.Bind("Inventory", "ReachMaterials", ContainerPolicy.FamilyMode.Stack,
-                "Material storages (the ones a workbench draws from) in the vicinity window. Hidden = not listed; Show = listed, move items by hand; Stack = also filled by quick stack. Applies live; the chips at the foot of the vicinity window also set it.");
+                "Material storages (the ones a workbench draws from) in the vicinity window. Hidden = not listed; Show = listed, move items by hand; Stack = also filled by quick stack. Applies live; the Sources menu also sets it.");
             ReachChests = cfg.Bind("Inventory", "ReachChests", ContainerPolicy.FamilyMode.Show,
-                "Chests, boxes and the mine's output in the vicinity window. Hidden = not listed; Show = listed, move items by hand; Stack = also filled by quick stack. Applies live; the vicinity window's chips also set it.");
+                "Chests, boxes and the mine's output in the vicinity window. Hidden = not listed; Show = listed, move items by hand; Stack = also filled by quick stack. Applies live; the Sources menu also sets it.");
             ReachBreeding = cfg.Bind("Inventory", "ReachBreeding", ContainerPolicy.FamilyMode.Show,
-                "Cages, traps, planters, hives, poultry boxes, mushroom logs and herb boxes in the vicinity window: Hidden or Show. Stack is not offered here and counts as Show. Applies live; the vicinity window's chips also set it.");
+                "Cages, traps and planters other than harvest sources in the vicinity window: Hidden or Show. Stack is not offered here and counts as Show. Applies live; the Sources menu also sets it.");
+            // Inherit the previous combined preference on first use.
+            ReachHarvest = cfg.Bind("Inventory", "ReachHarvest",
+                ReachBreeding.Value == ContainerPolicy.FamilyMode.Hidden ? ContainerPolicy.FamilyMode.Hidden : ContainerPolicy.FamilyMode.Show,
+                "Hives, coops, fish traps, herb and mushroom farms in Vicinity. Hidden or Show. Take all collects their harvest.");
             ReachBenches = cfg.Bind("Inventory", "ReachBenches", ContainerPolicy.FamilyMode.Hidden,
-                "Workbench storage in the vicinity window: Hidden, Show or Stack. Hidden by default, since a large base can have many benches. Needs CustomGrid. Applies live; the vicinity window's chips also set it.");
+                "Workbench storage in the vicinity window: Hidden, Show or Stack. Hidden by default, since a large base can have many benches. Needs CustomGrid. Applies live; the Sources menu also sets it.");
             ReachBags = cfg.Bind("Inventory", "ReachBags", ContainerPolicy.FamilyMode.Show,
-                "Your people's bags within reach, in the vicinity window: Hidden or Show. Quick stack never fills them. Applies live; the vicinity window's chips also set it.");
+                "Your people's bags within reach, in the vicinity window: Hidden or Show. Quick stack never fills them. Applies live; the Sources menu also sets it.");
             ReachBodies = cfg.Bind("Inventory", "ReachBodies", ContainerPolicy.FamilyMode.Show,
-                "Pockets of downed or dead strangers within 3 m that still hold something, in the vicinity window: Hidden or Show. Quick stack never fills them; All out loots them. Applies live; the vicinity window's chips also set it.");
+                "Pockets of downed or dead strangers within 3 m that still hold something, in the vicinity window: Hidden or Show. Quick stack never fills them; Take all loots them. Applies live; the Sources menu also sets it.");
             ReachGround = cfg.Bind("Inventory", "ReachGround", ContainerPolicy.FamilyMode.Show,
-                "Loose items lying on the ground within 3 m, in the vicinity window, a pile to a row: Hidden or Show. Taken through the game's own pickup; Quick stack never fills them; All out picks them up. Applies live.");
+                "Loose items lying on the ground within 3 m, in the vicinity window, a pile to a row: Hidden or Show. Taken through the game's own pickup; Quick stack never fills them; Take all picks them up. Applies live.");
             PickupFlight = cfg.Bind("Inventory", "PickupFlight", true,
                 "A picked-up item's notice flies from you to the slot it landed in, instead of waiting at the screen edge. Off = the game's notice. Applies to the next pickup.");
             PickupFlightSeconds = cfg.Bind("Inventory", "PickupFlightSeconds", 0.55f,
@@ -176,9 +187,12 @@ namespace IslandUI
             NpcUseFlight = cfg.Bind("Inventory", "NpcUseFlight", true,
                 "When one of your people eats from a food box or drinks from a well, the food or water icon flies from it to them, as it does to you. Applies live.");
             VicinityCompact = cfg.Bind("Inventory", "VicinityCompact", false,
-                "The vicinity window's Compact view: each holder's taken slots in their own order, then one summary of how many are free, instead of every slot. The window's Compact box sets it too. Applies live.");
+                "The vicinity window's Compact view: each holder's taken slots in their own order, then one summary of how many are free, instead of every slot. The toggle beside the sort order sets it too. Applies live.");
+            VicinityGroupByType = cfg.Bind("Inventory", "VicinityGroupByType", false,
+                "Keep bodies together, chests together and so on, nearest first within each type. Off sorts the whole list by distance. Only the display order changes.");
+            VicinityGroupByType.SettingChanged += (_, __) => InventoryWindow.ChangeVicinityOrder();
             VicinityHoldOrder = cfg.Bind("Inventory", "VicinityHoldOrder", true,
-                "While the pointer is on the vicinity window's list, nothing in it moves: rows keep their places, a row whose thing goes out of reach or is gone stays where it was, frozen and unusable, and new rows join at the bottom. A row that has come nearer than one above it wears an arrow. The list re-sorts once the pointer leaves. Off = always nearest first. Applies live.");
+                "While the pointer is anywhere in Vicinity, scrolling keeps the rows in order and new rows appear at the bottom. The list sorts again when the pointer leaves. Off keeps the selected order up to date at all times.");
             ShowNearby = cfg.Bind("Inventory", "ShowNearby", true,
                 "Enables the vicinity window, which lists your storage within reach. Off also removes its button. Applies live.");
             ReachKey = cfg.Bind("Inventory", "ReachKey", KeyCode.V,
@@ -216,6 +230,8 @@ namespace IslandUI
                 "Closing the inventory of a chest, or anything else that is only storage, also deselects it. Off = it stays your target with its inventory closed. Applies live.");
             SheetFloatLeft = cfg.Bind("Inventory", "SheetFloatLeft", false,
                 "A character's sheet moves to the left side while crafting, the vicinity and the roster are all closed, and moves back when one of them opens. The tab on the sheet's edge switches it too. Applies live.");
+            InventoryFloatLeft = cfg.Bind("Inventory", "InventoryFloatLeft", false,
+                "The inventory of a chest, a person or a body you target moves to the left side while crafting, the vicinity and the roster are all closed, and moves back when one of them opens. The button beside its close switches it too. Applies live.");
             TargetRing = cfg.Bind("Inventory", "TargetRing", true,
                 "A ring on the ground under your target, in its marker's colour: green yours, red hostile, amber a stranger or a thing, grey a body. Applies live.");
             TargetRingScale = cfg.Bind("Inventory", "TargetRingScale", 1f,
@@ -289,6 +305,7 @@ namespace IslandUI
                 "The language of Island UI, Island AI and Island Ex. Empty follows the game's language. A folder code (en, jp, cn, ru, ptbr, es, de) reads plugins/IslandUI/Localization/<code>/strings.txt; 'pseudo' is the test language, every string bracketed and lengthened.");
 
             GroupRecipesBy.SettingChanged += (_, __) => CraftLazyFill.InvalidateUnchangedCache();
+            FlatRecipes.SettingChanged += (_, __) => CraftLazyFill.InvalidateUnchangedCache();
         }
     }
 }

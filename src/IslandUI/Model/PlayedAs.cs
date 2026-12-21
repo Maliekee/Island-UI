@@ -1,6 +1,3 @@
-using System;
-using HarmonyLib;
-
 namespace IslandUI
 {
     // WHO "YOU" ARE: THE CHARACTER BEING PLAYED, NOT ALWAYS THE HERO. The beta
@@ -11,46 +8,26 @@ namespace IslandUI
     // The game's own HUD reads CurrentPlayer (player.GetComponent<CommonStates>()),
     // so this does too.
     //
-    // TWO GAME BUILDS: CurrentPlayer's body is plain enough to repeat, so Of works on
-    // both. IsControlledNpc is the beta's (it also leaves free mode out); on the
-    // public build there is no such method and nobody but a hero is ever played.
+    // TWO GAME BUILDS: CurrentPlayer and IsControlledNpc are the beta's; the normal
+    // game has neither, and nobody but a hero is ever played there. Both are reached
+    // through Shared.GameCompat, never named directly (the build checks it).
     internal static class PlayedAs
     {
         // the character you play right now: the hero, or the friend you took over
         internal static CommonStates Of(GameManager gm)
         {
-            if (gm == null || gm.player == null)
-            {
-                return null;
-            }
-            return gm.player.GetComponent<CommonStates>();
+            return Shared.GameCompat.Played(gm);
         }
 
         internal static bool Is(GameManager gm, CommonStates who)
         {
-            return who != null && ReferenceEquals(who, Of(gm));
+            return Shared.GameCompat.IsPlayed(gm, who);
         }
-
-        private static Func<GameManager, CommonStates, bool> _controlled;
-        private static bool _looked;
 
         // a friend you are playing in place of the hero (the beta only)
         internal static bool IsControlledNpc(GameManager gm, CommonStates who)
         {
-            if (gm == null || who == null)
-            {
-                return false;
-            }
-            if (!_looked)
-            {
-                _looked = true;
-                System.Reflection.MethodInfo m = AccessTools.Method(typeof(GameManager), "IsControlledNpc", new[] { typeof(CommonStates) });
-                if (m != null)
-                {
-                    _controlled = (Func<GameManager, CommonStates, bool>)Delegate.CreateDelegate(typeof(Func<GameManager, CommonStates, bool>), m);
-                }
-            }
-            return _controlled != null && _controlled(gm, who);
+            return Shared.GameCompat.IsControlledNpc(gm, who);
         }
 
         // you play a friend right now

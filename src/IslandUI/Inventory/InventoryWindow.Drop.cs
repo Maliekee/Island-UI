@@ -134,16 +134,22 @@ namespace IslandUI
 
         // For the harness, which cannot drag: lift the first stack of `key` in any
         // open window into the hand, as a click on its cell does; and put it back.
+        // Never from the Loadout: a click there unequips, and that is not a lift.
         internal static string HarnessLift(string key)
         {
             if (!HandEmpty())
             {
                 return "hand full";
             }
-            foreach (Plate plate in Plates)
+            foreach (Plate plate in ShownPlates())
             {
-                foreach (CellView cell in plate.Cells)
+                if (plate.IsLoadout)
                 {
+                    continue;
+                }
+                for (int c = 0; c < plate.Shown && c < plate.Cells.Count; c++)
+                {
+                    CellView cell = plate.Cells[c];
                     if (cell.Slot != null && cell.Slot.itemKey == key)
                     {
                         LeftClick(cell);
@@ -154,6 +160,275 @@ namespace IslandUI
             return "none";
         }
 
+        // For the harness: a captive (anything CheckCarrySize calls oversized) out of
+        // your bags, and a click on an empty cell of the target's bag - the same
+        // LeftClick a click-to-place and a drag let go over the cell make. Answers
+        // "kept <key>" when it stayed in hand (the game's rule) or "placed <key>"
+        // when it went in, then puts it back where it was. "none: ..." when the
+        // world has no captive in your bags or no person's bag on screen.
+        internal static string HarnessCaptiveIntoBag()
+        {
+            if (!HandEmpty() || _mn == null || _mn.npcMN == null)
+            {
+                return "none: hand full";
+            }
+            string none = FindForBag(s => _mn.npcMN.CheckCarrySize(s.itemKey), "captive",
+                out CellView from, out CellView into, out Plate _);
+            if (none != null)
+            {
+                return none;
+            }
+            string key = from.Slot.itemKey;
+            LeftClick(from);
+            if (HandEmpty())
+            {
+                return "none: " + key + " would not lift";
+            }
+            LeftClick(into);
+            bool kept = !HandEmpty() && _mn.inventory.hoverSlot.itemKey == key && string.IsNullOrEmpty(into.Slot.itemKey);
+            if (!kept && HandEmpty() && into.Slot.itemKey == key)
+            {
+                LeftClick(into);   // out of their bag again, then home
+            }
+            if (!HandEmpty())
+            {
+                LeftClick(from);
+            }
+            return (kept ? "kept " : "placed ") + key + (HandEmpty() ? "" : "; still held");
+        }
+
+        // For the harness: a favourite does not go into the target's bag, by a click
+        // on an empty cell of it (refused, and home it goes) nor by Ctrl+click. Marks
+        // the first plain item of your bags whose kind their bag does not hold, tries
+        // both, takes back whatever went in, and unmarks it. Answers
+        // "click=kept ctrl=kept <key>" when both refused; "none: ..." as above.
+        internal static string HarnessFavouriteIntoBag()
+        {
+            if (!HandEmpty() || _mn == null || _mn.npcMN == null)
+            {
+                return "none: hand full";
+            }
+            Plate bag = null;
+            string none = FindForBag(s => s.common == null && !Favourites.IsFavourite(s) && !ToolBelt.IsHung(s)
+                    && !_mn.npcMN.CheckCarrySize(s.itemKey), "plain item",
+                out CellView from, out CellView into, out bag, keyNotIn: true);
+            if (none != null)
+            {
+                return none;
+            }
+            ItemSlot src = from.Slot;
+            string key = src.itemKey;
+            var sb = new System.Text.StringBuilder();
+            Favourites.Set(src, true);
+            try
+            {
+                LeftClick(from);
+                if (HandEmpty())
+                {
+                    return "none: " + key + " would not lift";
+                }
+                LeftClick(into);
+                sb.Append("click=").Append(string.IsNullOrEmpty(into.Slot.itemKey) ? "kept" : "placed");
+                TakeBack(bag, from, key);
+                if (src.itemKey != key || !Favourites.IsFavourite(src))
+                {
+                    return sb.Append(" ctrl=- (not home and marked after the click) ").Append(key).ToString();
+                }
+                CtrlMove(from);
+                sb.Append(" ctrl=").Append(src.itemKey == key && BagHolds(bag, key) == 0 ? "kept" : "moved");
+                TakeBack(bag, from, key);
+                return sb.Append(' ').Append(key).Append(HandEmpty() ? "" : "; still held").ToString();
+            }
+            finally
+            {
+                Favourites.Set(src, false);
+                FavouriteRules.KeptUntil = 0f;
+            }
+        }
+
+        // For the harness: a captive (anything CheckCarrySize calls oversized) lifted
+        // out of a container on screen that is not yours, and a click on an empty
+        // cell of your bags - the LeftClick a click and a drag release make. At the
+        // carry limit the game refuses it there (caution 16) and it stays in hand;
+        // below it, it goes in. Answers "kept <key> carry=n/max" or "placed <key>
+        // carry=n/max" (the count before the lift), then puts it back where it was.
+        internal static string HarnessCaptiveIntoYours()
+        {
+            if (!HandEmpty() || _mn == null || _mn.npcMN == null)
+            {
+                return "none: hand full";
+            }
+            CellView from = null, into = null;
+            foreach (Plate plate in ShownPlates())
+            {
+                if (plate.IsLoadout)
+                {
+                    continue;
+                }
+                for (int c = 0; c < plate.Shown && c < plate.Cells.Count; c++)
+                {
+                    ItemSlot s = plate.Cells[c].Slot;
+                    if (s == null)
+                    {
+                        continue;
+                    }
+                    bool yours = FavouriteMoves.Yours(_mn.inventory, s);
+                    if (from == null && !yours && !string.IsNullOrEmpty(s.itemKey) && _mn.npcMN.CheckCarrySize(s.itemKey))
+                    {
+                        from = plate.Cells[c];
+                    }
+                    if (into == null && yours && plate.Column == 0 && string.IsNullOrEmpty(s.itemKey))
+                    {
+                        into = plate.Cells[c];
+                    }
+                }
+            }
+            if (from == null || into == null)
+            {
+                return from == null ? "none: no captive on screen outside your bags" : "none: no free cell in your bags";
+            }
+            string key = from.Slot.itemKey;
+            string carry = " carry=" + _mn.npcMN.GetCarryCount() + "/" + _mn.npcMN.CarryMAX();
+            LeftClick(from);
+            if (HandEmpty())
+            {
+                return "none: " + key + " would not lift";
+            }
+            LeftClick(into);
+            bool kept = !HandEmpty() && _mn.inventory.hoverSlot.itemKey == key && string.IsNullOrEmpty(into.Slot.itemKey);
+            if (!kept && HandEmpty() && into.Slot.itemKey == key)
+            {
+                LeftClick(into);   // out of your bags again, then back
+            }
+            if (!HandEmpty())
+            {
+                LeftClick(from);
+            }
+            return (kept ? "kept " : "placed ") + key + carry + (HandEmpty() ? "" : "; still held");
+        }
+
+        // The first cell of your bags (column 0) `pick` takes, and the first empty
+        // cell of a person's bag on screen (the target's column, never your own
+        // bag). keyNotIn: only an item whose kind that bag does not hold yet. Null
+        // when both are found, else the harness's "none: ..." answer.
+        private static string FindForBag(System.Func<ItemSlot, bool> pick, string what,
+            out CellView from, out CellView into, out Plate bag, bool keyNotIn = false)
+        {
+            CommonStates you = _mn.gameMN != null && _mn.gameMN.pMove != null ? _mn.gameMN.pMove.common : null;
+            from = null;
+            into = null;
+            bag = null;
+            foreach (Plate plate in ShownPlates())
+            {
+                CommonStates owner = plate.IsLoadout ? null : BagOwner(plate.Container);
+                if (owner == null || ReferenceEquals(owner, you) || plate.Column != CharacterColumn)
+                {
+                    continue;
+                }
+                for (int c = 0; into == null && c < plate.Shown && c < plate.Cells.Count; c++)
+                {
+                    ItemSlot s = plate.Cells[c].Slot;
+                    if (s != null && string.IsNullOrEmpty(s.itemKey))
+                    {
+                        into = plate.Cells[c];
+                        bag = plate;
+                    }
+                }
+            }
+            foreach (Plate plate in ShownPlates())
+            {
+                if (plate.IsLoadout || plate.Column != 0)
+                {
+                    continue;
+                }
+                for (int c = 0; from == null && c < plate.Shown && c < plate.Cells.Count; c++)
+                {
+                    ItemSlot s = plate.Cells[c].Slot;
+                    if (s != null && !string.IsNullOrEmpty(s.itemKey) && pick(s)
+                        && (!keyNotIn || bag == null || BagHolds(bag, s.itemKey) == 0))
+                    {
+                        from = plate.Cells[c];
+                    }
+                }
+            }
+            if (from == null)
+            {
+                return "none: no " + what + " in your bags";
+            }
+            return into == null ? "none: no free cell in a person's bag" : null;
+        }
+
+        private static int BagHolds(Plate bag, string key)
+        {
+            int n = 0;
+            for (int c = 0; c < bag.Shown && c < bag.Cells.Count; c++)
+            {
+                if (bag.Cells[c].Slot != null && bag.Cells[c].Slot.itemKey == key)
+                {
+                    n++;
+                }
+            }
+            return n;
+        }
+
+        // Whatever of `key` went into the bag back into `home`, the hand emptied.
+        private static void TakeBack(Plate bag, CellView home, string key)
+        {
+            if (!HandEmpty())
+            {
+                LeftClick(home);
+            }
+            for (int c = 0; c < bag.Shown && c < bag.Cells.Count && HandEmpty(); c++)
+            {
+                if (bag.Cells[c].Slot != null && bag.Cells[c].Slot.itemKey == key)
+                {
+                    LeftClick(bag.Cells[c]);
+                    LeftClick(home);
+                }
+            }
+        }
+
+        // For the harness, read-only: where the first stack of `key` in your own
+        // bags (column 0, never the Loadout) sits on screen, in game pixels from the
+        // top left (a shot's own), for a real pointer and a real key to aim at; the
+        // count your bags hold of it in all; and the item key the pointer is over
+        // now (`hover=-`: none); fav: that stack is a favourite. "none": no such
+        // stack on screen.
+        internal static string HarnessCellOf(string key)
+        {
+            CellView at = null;
+            int total = 0;
+            foreach (Plate plate in ShownPlates())
+            {
+                if (plate.IsLoadout || plate.Column != 0)
+                {
+                    continue;
+                }
+                for (int c = 0; c < plate.Shown && c < plate.Cells.Count; c++)
+                {
+                    CellView cell = plate.Cells[c];
+                    if (cell.Slot != null && cell.Slot.itemKey == key)
+                    {
+                        total += cell.Slot.stack;
+                        if (at == null) { at = cell; }
+                    }
+                }
+            }
+            string hover = _leatherHover != null && _leatherHover.Slot != null
+                && !string.IsNullOrEmpty(_leatherHover.Slot.itemKey) ? _leatherHover.Slot.itemKey : "-";
+            if (at == null)
+            {
+                return "none total=0 hover=" + hover;
+            }
+            Canvas canvas = at.Rect.GetComponentInParent<Canvas>();
+            Camera cam = canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? canvas.rootCanvas.worldCamera : null;
+            Vector2 s = RectTransformUtility.WorldToScreenPoint(cam, at.Rect.TransformPoint(at.Rect.rect.center));
+            return Mathf.RoundToInt(s.x) + "," + Mathf.RoundToInt(Screen.height - s.y)
+                + " stack=" + at.Slot.stack + " total=" + total + " fav=" + (Favourites.IsFavourite(at.Slot) ? "yes" : "no")
+                + " hover=" + hover;
+        }
+
         internal static string HarnessHome()
         {
             if (HandEmpty() || _grabSource == null)
@@ -162,6 +437,61 @@ namespace IslandUI
             }
             LeftClick(_grabSource);
             return HandEmpty() ? "home" : "still held";
+        }
+
+        // For the harness, read-only: what the hand holds and what owns the
+        // pointer. hand: the game's own cursor item (inv.hoverSlot), key x count,
+        // and where it was taken from. drag: our held-button gestures. build: the
+        // game's placement mode. use: an item picked for use (inv.useSlotID).
+        // open: Island UI's windows on screen; focus: who the Inventory deals with.
+        internal static string HoldState()
+        {
+            ManagersScript mn = _mn != null ? _mn : Object.FindObjectOfType<ManagersScript>();
+            InventoryManager inv = mn != null ? mn.inventory : null;
+            if (inv == null || inv.hoverSlot == null)
+            {
+                return "no inventory";
+            }
+            var sb = new System.Text.StringBuilder();
+            ItemSlot held = inv.hoverSlot;
+            if (held.gameObject.activeSelf)
+            {
+                sb.Append("hand=").Append(string.IsNullOrEmpty(held.itemKey) ? "?" : held.itemKey)
+                    .Append('x').Append(held.stack);
+                Plate from = _grabSource != null ? PlateOf(_grabSource) : null;
+                sb.Append(" from=").Append(_heldOffGround ? "ground"
+                    : from != null && from.Container != null ? from.Container.name
+                    : _grabSource != null ? "cell" : "-");
+            }
+            else
+            {
+                sb.Append("hand=empty");
+            }
+            sb.Append(" drag=");
+            int drags = sb.Length;
+            if (IsDragging) sb.Append("cell,");
+            if (SheetDragging) sb.Append("sheet,");
+            if (BoardDragging) sb.Append("board,");
+            if (ActionBar.IsDragging) sb.Append("bar,");
+            if (sb.Length == drags) sb.Append('-'); else sb.Length--;
+            sb.Append(" build=").Append(mn.buildMN != null && mn.buildMN.nowBuild ? "on" : "off");
+            sb.Append(" use=").Append(inv.useSlotID);
+            sb.Append(" onUI=").Append(mn.gameMN != null && mn.gameMN.OnUI ? "yes" : "no");
+            sb.Append(" open=");
+            int opens = sb.Length;
+            if (IsOpen) sb.Append("inventory,");
+            if (BrowserShell.Active) sb.Append("browser,");
+            if (SettingsWindow.IsOpen) sb.Append("settings,");
+            if (SplitDialog.IsOpen) sb.Append("split,");
+            if (NameEdit.Open) sb.Append("name,");
+            if (TalkBubble.IsOpen) sb.Append("talk,");
+            if (DevConsole.IsOpen) sb.Append("console,");
+            if (sb.Length == opens) sb.Append('-'); else sb.Length--;
+            sb.Append(" typing=").Append(FilterInput.AnyFocused ? "yes" : "no");
+            object focus = mn.gameMN != null ? Focus() : null;
+            sb.Append(" focus=").Append(focus == null ? "-"
+                : focus is Component c && c != null ? c.name : focus.GetType().Name);
+            return sb.ToString();
         }
 
         // The real "is the pointer over UI" answer - gameMN.OnUI is forced true for

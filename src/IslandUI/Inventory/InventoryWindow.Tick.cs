@@ -61,7 +61,9 @@ namespace IslandUI
             }
             // ...plus the rack props we VIEW rather than intercept: vanilla
             // keeps the mirror and its poll, and the plate draws the mirror
-            return VanillaContainerUI.IsPlainStorage(chest) || ContainerPolicy.IsViewedRack(chest);
+            // ...and another mod's bench, viewed the same way (GitHub #37)
+            return VanillaContainerUI.IsPlainStorage(chest) || ContainerPolicy.IsViewedRack(chest)
+                || VanillaContainerUI.IsViewedForeignBench(chest);
         }
 
         // What a prop the player is dealing with resolves to: its chest, or the prop
@@ -401,6 +403,12 @@ namespace IslandUI
             // a name being retyped on a sheet reads its keys first, and the sheet
             // repaints every frame while it does, so each letter shows as typed
             _renameCam = cam;
+            // Track the full frame even when the wheel, scrollbar or filter
+            // handles input and returns before the foot gets its turn.
+            if (_reachOpen && !RosterView)
+            {
+                TickVicOrder();
+            }
             if (UI.NameEdit.Tick())
             {
                 _nextSheetPaint = 0f;
@@ -410,6 +418,9 @@ namespace IslandUI
             {
                 return;
             }
+            // The two Vicinity menus cover real cells. Consume a dismissal
+            // before a filter, the scroll bar or an item can act on it.
+            if (TickVicMenu(cam)) { return; }
             // First refusal, for the same reason as the crafting window: a press
             // on the field must not also press the cell underneath it.
             if (Input.GetMouseButtonDown(0) && _filter.HandleClick(Input.mousePosition, cam))
@@ -481,6 +492,11 @@ namespace IslandUI
             {
                 return;
             }
+            // ...and the target inventory's, beside its close (InvFloat.cs)
+            if (TickInvFloatTab(cam))
+            {
+                return;
+            }
             // ...and the sheet dragged by its tabs, asked before the tabs themselves
             if (TickSheetDrag(cam))
             {
@@ -538,6 +554,12 @@ namespace IslandUI
                 && _mn.inventory.useSlotID == -1)
             {
                 Butcher(hoveredCell);
+                return;
+            }
+            if (hoveredSlot != null && Input.GetKeyDown(KeyCode.H) && HandEmpty()
+                && _mn.inventory.useSlotID == -1)
+            {
+                DropHovered(hoveredCell);
                 return;
             }
 
@@ -823,32 +845,43 @@ namespace IslandUI
                 {
                     continue;
                 }
-                if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                        plate.Window.Content, Input.mousePosition, cam, out Vector2 local))
+                CellView hit = CellAt(plate, Input.mousePosition, cam);
+                if (hit != null)
+                {
+                    return hit;
+                }
+            }
+            return null;
+        }
+
+        // the cell of one plate under a screen point, by the grid's arithmetic
+        private static CellView CellAt(Plate plate, Vector2 screen, Camera cam)
+        {
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    plate.Window.Content, screen, cam, out Vector2 local))
+            {
+                return null;
+            }
+            for (int i = 0; i < plate.Shown && i < plate.Cells.Count; i++)
+            {
+                CellView cell = plate.Cells[i];
+                // empty cells count: placing into one is the whole point
+                if (cell.Slot == null || !cell.Go.activeInHierarchy)
                 {
                     continue;
                 }
-                for (int i = 0; i < plate.Shown && i < plate.Cells.Count; i++)
+                float cx = plate.CellLeft + (i % plate.Cols) * CellPitch;
+                float cy = plate.CellTop + (i / plate.Cols) * CellPitch;
+                if (plate.FreeCells)
                 {
-                    CellView cell = plate.Cells[i];
-                    // empty cells count: placing into one is the whole point
-                    if (cell.Slot == null || !cell.Go.activeInHierarchy)
-                    {
-                        continue;
-                    }
-                    float cx = plate.CellLeft + (i % plate.Cols) * CellPitch;
-                    float cy = plate.CellTop + (i / plate.Cols) * CellPitch;
-                    if (plate.FreeCells)
-                    {
-                        Vector2 at = cell.Rect.anchoredPosition;   // top-left anchored (Theme.Place)
-                        cx = at.x;
-                        cy = -at.y;
-                    }
-                    if (local.x >= cx && local.x <= cx + CellBox
-                        && local.y <= -cy && local.y >= -cy - CellBox)
-                    {
-                        return cell;
-                    }
+                    Vector2 at = cell.Rect.anchoredPosition;   // top-left anchored (Theme.Place)
+                    cx = at.x;
+                    cy = -at.y;
+                }
+                if (local.x >= cx && local.x <= cx + CellBox
+                    && local.y <= -cy && local.y >= -cy - CellBox)
+                {
+                    return cell;
                 }
             }
             return null;

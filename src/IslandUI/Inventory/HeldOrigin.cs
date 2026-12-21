@@ -38,6 +38,22 @@ namespace IslandUI
                 return;
             }
             inv.originSlotID = IndexOf(inv, source);
+            _source = source;
+            _sourceKey = inv.hoverSlot.itemKey;
+            _sourceOrigin = inv.originSlotID;
+        }
+
+        private static ItemSlot _source;
+        private static string _sourceKey;
+        private static int _sourceOrigin;
+
+        // The cell the hand's item came out of, when one of our grabs or trades put
+        // it in hand (From); null when the game's own panel did since, which writes
+        // its own originSlotID, or the hand holds something else now.
+        internal static ItemSlot SourceOf(InventoryManager inv)
+        {
+            return _source != null && inv != null && inv.hoverSlot != null && inv.hoverSlot.gameObject.activeSelf
+                && inv.hoverSlot.itemKey == _sourceKey && inv.originSlotID == _sourceOrigin ? _source : null;
         }
 
         // The held item put into `slot`. When that trades it for what was there, the

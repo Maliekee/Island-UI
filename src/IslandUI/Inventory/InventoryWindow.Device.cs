@@ -596,7 +596,7 @@ namespace IslandUI
             _capRoute = -1;
             if (k < 0 || _devicePlate == null || k >= _devicePlate.Cells.Count)
             {
-                Refuse(18);   // vanilla's "cannot store any more"
+                Refuse(ContainerPolicy.NoRoom(false));
                 return;
             }
             LeftClick(_devicePlate.Cells[k]);   // the cell's own place: swap, report, refresh
@@ -633,7 +633,8 @@ namespace IslandUI
         // are the only place a Ctrl+click into the capsule starts from. The one thing
         // that can refuse it is the carry limit, and that counts both bags alike, so
         // no other cell of yours could take it either: then nothing moves.
-        // -1 nowhere to go, -2 refused for the carry limit.
+        // -1 nowhere to go, below that the caution that refused it, negated (the
+        // carry limit: what comes back to your bags is asked as any taking is).
         private static int CapsuleCtrlInto(InventoryManager inv, ItemSlot from, InventorySlot into, ItemSlot[] slots)
         {
             int k = Capsule.Route(_mn.gameMN, from, slots);
@@ -647,12 +648,11 @@ namespace IslandUI
                 inv.SlotToSlot(from, cell);
                 return k;
             }
-            NPCManager npcs = _mn.npcMN;
-            if (npcs != null && npcs.CheckCarrySize(cell.itemKey) && !npcs.CheckCarrySize(from.itemKey)
-                && npcs.GetCarryCount() >= npcs.CarryMAX())
+            if (ContainerPolicy.RefusesYours(_mn, cell.itemKey, from.itemKey, out int caution))
             {
-                return -2;
+                return -caution;
             }
+            NPCManager npcs = _mn.npcMN;
             CarryCascade.Swap(from, cell);
             CarryCascade.Redraw(_mn, from);
             CarryCascade.Redraw(_mn, cell);
@@ -750,10 +750,9 @@ namespace IslandUI
         private static int CapsuleToBags(Plate plate, ItemSlot s)
         {
             InventoryManager inv = _mn.inventory;
-            NPCManager npcs = _mn.npcMN;
-            if (npcs != null && npcs.CheckCarrySize(s.itemKey) && !npcs.CarriableCheck())
+            if (ContainerPolicy.RefusesYours(_mn, s.itemKey, null, out int caution))
             {
-                return 16;   // vanilla's "cannot carry any more"
+                return caution;
             }
             CommonStates you = _mn.gameMN.pMove != null ? _mn.gameMN.pMove.common : null;
             ItemSlot[] yours = you != null && you.bag != null ? you.bag.slots : null;
@@ -776,7 +775,7 @@ namespace IslandUI
             }
             if (moved == 0)
             {
-                return 2;   // vanilla's "the inventory is full"
+                return ContainerPolicy.NoRoom(true);
             }
             ReportWrite(plate, s);
             return 0;

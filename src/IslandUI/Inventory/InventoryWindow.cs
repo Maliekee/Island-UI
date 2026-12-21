@@ -398,12 +398,19 @@ namespace IslandUI
             public int DrewLife;
             public Image ToolMark;
             public bool DrewStar, DrewToolMark;
+            // the heavy-item mark (PaintHeavy): the game's carry weight on the top
+            // edge, on an item that counts toward the carry limit. Follows the
+            // key, so the key in the memo settles it; made on the first heavy item
+            public Image Heavy;
             // new since the inventory was last open (NewItems, Forgejo #192): the
             // pale blue rim, under the rims of hover, press and preview
             public Image NewRim;
             public bool DrewNew;
             // in a recycling machine: the green rim on an item it will recycle
             public Image RecycleRim;
+            // ...and on a bench in a terminal that works there (a pooled plate can
+            // move between containers with the same contents, so it is cached)
+            public bool DrewCover;
             // LOOK 07 (Leather.cs): the cell is on the leather, its lit rim, the
             // faint glyph in an empty worn socket, and the plate under its count
             public bool Leather;
@@ -782,6 +789,8 @@ namespace IslandUI
             public Image FreezeTag;     // ...and the word on its dark bar
             public TMPro.TextMeshProUGUI FreezeWord;
             public TextMeshProUGUI VicName;
+            public TextMeshProUGUI VicSectionName;
+            public TextMeshProUGUI VicSectionCount;
             public Place VicPlace;
             public bool WasVicinity;
             public Image FreeBack;
@@ -857,6 +866,9 @@ namespace IslandUI
             public TextMeshProUGUI SectionCount;
             public Image SectionFade;
             public float LeatherGap;
+            // your bag's head only: the weight and "2/3 carried" (PlaceCarryTotal)
+            public Image CarryIcon;
+            public TextMeshProUGUI CarryText;
         }
 
         private static GameObject _root;

@@ -389,7 +389,8 @@ namespace IslandUI
             // ...and on the leather only the shared backpack is ruled off, 14 px
             // under the backpack and 11 over its own head; every other section is
             // parted by its 14 px of leather alone
-            bool wantSeparator = !firstOfGroup && (!leather || _prevMemberShared);
+            // Vicinity draws a rule only between named sections, never between holders.
+            bool wantSeparator = !vic && !firstOfGroup && (!leather || _prevMemberShared);
             plate.LoadoutEdge = !leather && !vic && wantSeparator && loadout != _prevMemberLoadout;
             plate.LeatherGap = leather && !firstOfGroup
                 ? (_prevMemberShared ? LeatherSharedGap : LeatherGap) : 0f;
@@ -445,15 +446,7 @@ namespace IslandUI
                         th = LeatherPx;
                         plate.SeamY = contentH + LeatherGap + th * 0.5f;
                     }
-                    else if (vic)
-                    {
-                        // the rule ABOVE this holder, 13 px over its first row: the
-                        // first holder has none
-                        plate.Separator.color = Facelift.VicRule;
-                        th = VicPx;
-                        plate.SeamY = -(VicRowGap - VicRowRuleAt) + th * 0.5f;
-                    }
-                    Theme.Place(plate.Separator, vic ? VicIdentityX : 0f, plate.SeamY - th * 0.5f, contentW, th);
+                    Theme.Place(plate.Separator, 0f, plate.SeamY - th * 0.5f, contentW, th);
                 }
                 if (plate.Separator.gameObject.activeSelf != wantSeparator)
                 {
@@ -487,6 +480,10 @@ namespace IslandUI
             // game's rule recycles gets the green rim; the rest stay as they are.
             // Only in the machine itself. The hover card says why (HoverCard).
             bool recycleSort = !loadout && Recycler.Is(plate.Container);
+            // WHAT WORKS IN THE TERMINAL: the same, in a Fabrication Terminal - a bench
+            // it merges the recipes of gets the green rim, anything else stored in it
+            // stays as it is. Only in the terminal itself.
+            bool terminalSort = !loadout && AggregatedCrafting.IsTerminal(plate.Container);
             float cellBegan = Time.realtimeSinceStartup;
             for (int i = 0; i < plate.Cells.Count; i++)
             {
@@ -540,6 +537,7 @@ namespace IslandUI
                 int mark = !searching || !filled ? 0
                     : reachFilter.Matches(_mn, key) ? 1 : 2;
                 bool recycles = filled && recycleSort && !Recycler.Skips(_mn, key);
+                bool covered = filled && terminalSort && AggregatedCrafting.TerminalTakes(key);
                 // ...and the skin: a pooled plate that changed windows with the
                 // same contents must still change its cells' material
                 int skinNow = leather ? (loadout ? 2 : 1) : vic ? 3 : 0;
@@ -547,6 +545,7 @@ namespace IslandUI
                     && cell.DrewLife == life && cell.DrewStar == starred
                     && cell.DrewToolMark == assigned
                     && cell.DrewNew == fresh
+                    && cell.DrewCover == covered
                     && cell.DrewMark == mark
                     && cell.DrewSkin == skinNow
                     && cell.Go.activeSelf)
@@ -559,6 +558,7 @@ namespace IslandUI
                 cell.DrewStar = starred;
                 cell.DrewToolMark = assigned;
                 cell.DrewNew = fresh;
+                cell.DrewCover = covered;
                 cell.DrewMark = mark;
                 cell.DrewSkin = skinNow;
                 cell.Device = false;   // a device's panel re-skins its own after (Device.cs)
@@ -619,7 +619,8 @@ namespace IslandUI
                     VicinityCell(cell, true, filled, mark == 2);
                 }
                 PaintNewRim(cell, fresh);
-                PaintRecycleRim(cell, recycles);
+                PaintRecycleRim(cell, recycles || covered);
+                PaintHeavy(cell, filled && ContainerPolicy.Heavy(_mn, key), mark == 2 ? miss.a : 1f);
                 if (!cell.Go.activeSelf)
                 {
                     cell.Go.SetActive(true);
@@ -665,7 +666,8 @@ namespace IslandUI
         }
 
         // WHAT THE RECYCLER WILL TAKE: the new-item rim in green, on an item in a
-        // recycling machine that the game's rule recycles. Like the new mark, it
+        // recycling machine that the game's rule recycles - and, in the same green,
+        // on a bench in a Fabrication Terminal whose recipes it merges. Like the new mark, it
         // is the first child: over the bed, under the icon and the other rims.
         private static void PaintRecycleRim(CellView cell, bool on)
         {
@@ -681,6 +683,153 @@ namespace IslandUI
             {
                 cell.RecycleRim.gameObject.SetActive(on);
             }
+        }
+
+        // THE HEAVY-ITEM MARK (design A, Island UI 0.9.11): an item that counts
+        // toward the carry limit (ContainerPolicy.Heavy, the game's
+        // CheckCarrySize) wears the game's carry weight on its top edge, between
+        // the star and the tool badge, in every cell we draw - your bags, a
+        // person's, a container's, the vicinity's and the item in your hand. Shown
+        // below the limit too: it says what the item is, not that you are full.
+        // The LAST child, over the icon and the rims; a search's miss dims it
+        // with the icon. A pooled cell's next paint turns it off again.
+        private static void PaintHeavy(CellView cell, bool on, float alpha)
+        {
+            if (on && cell.Heavy == null)
+            {
+                Sprite weight = Theme.HeavyWeight(_mn);
+                if (weight == null)
+                {
+                    cell.DrewKey = null;   // not loaded yet: the next bind tries again
+                    return;
+                }
+                cell.Heavy = Theme.HeavyMark(cell.Go.transform, CellBox);
+                cell.Heavy.sprite = weight;
+            }
+            if (cell.Heavy == null)
+            {
+                return;
+            }
+            if (on)
+            {
+                cell.Heavy.transform.SetAsLastSibling();
+                cell.Heavy.color = new Color(1f, 1f, 1f, alpha);
+            }
+            if (cell.Heavy.gameObject.activeSelf != on)
+            {
+                cell.Heavy.gameObject.SetActive(on);
+            }
+        }
+
+        // For the harness, read-only: the heavy marks the open window shows, as
+        // "key:on|off" for every filled cell bound to a slot - the smoke scenario
+        // asserts a heavy item wears it and a light one does not.
+        internal static string HeavyMarksProbe()
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int p = 0; p < _platesUsed && p < Plates.Count; p++)
+            {
+                Plate plate = Plates[p];
+                for (int i = 0; i < plate.Cells.Count; i++)
+                {
+                    CellView cell = plate.Cells[i];
+                    if (cell.Slot == null || string.IsNullOrEmpty(cell.Slot.itemKey) || !cell.Go.activeInHierarchy)
+                    {
+                        continue;
+                    }
+                    bool shown = cell.Heavy != null && cell.Heavy.gameObject.activeSelf;
+                    bool heavy = ContainerPolicy.Heavy(_mn, cell.Slot.itemKey);
+                    sb.Append(cell.Slot.itemKey).Append(':').Append(shown ? "on" : "off")
+                        .Append(heavy == shown ? "" : "!").Append(' ');
+                }
+            }
+            return sb.Length == 0 ? "no cells" : sb.ToString().TrimEnd();
+        }
+
+        // For the harness: a heavy item of your bags lifted, put into an empty cell
+        // of your OTHER bag (the Shared Bag and your own), and put back - the
+        // LeftClick a click and a drag release make - with your bag's head read
+        // after each step against the gate's two numbers (CarryTotalProbe).
+        // Answers "lifted=<head>|<gate> moved=... back=... <key>"; "none: ..." when
+        // your bags hold no heavy item or the other bag has no free cell.
+        internal static string HarnessHeavyMove()
+        {
+            if (!HandEmpty() || _mn == null || _mn.npcMN == null)
+            {
+                return "none: hand full";
+            }
+            CellView from = null;
+            foreach (Plate plate in ShownPlates())
+            {
+                for (int c = 0; from == null && !plate.IsLoadout && c < plate.Shown && c < plate.Cells.Count; c++)
+                {
+                    ItemSlot s = plate.Cells[c].Slot;
+                    if (s != null && WearsFavourites(plate) && ContainerPolicy.Heavy(_mn, s.itemKey)
+                        && !Favourites.IsFavourite(s) && !ToolBelt.IsHung(s))
+                    {
+                        from = plate.Cells[c];
+                    }
+                }
+            }
+            if (from == null)
+            {
+                return "none: no heavy item in your bags";
+            }
+            bool fromShared = PlateOf(from) != null && PlateOf(from).IsSharedBag;
+            CellView into = null;
+            foreach (Plate plate in ShownPlates())
+            {
+                for (int c = 0; into == null && !plate.IsLoadout && WearsFavourites(plate)
+                    && plate.IsSharedBag != fromShared && c < plate.Shown && c < plate.Cells.Count; c++)
+                {
+                    ItemSlot s = plate.Cells[c].Slot;
+                    if (s != null && string.IsNullOrEmpty(s.itemKey))
+                    {
+                        into = plate.Cells[c];
+                    }
+                }
+            }
+            if (into == null)
+            {
+                return "none: no free cell in your other bag";
+            }
+            string key = from.Slot.itemKey;
+            var sb = new System.Text.StringBuilder();
+            LeftClick(from);
+            if (HandEmpty())
+            {
+                return "none: " + key + " would not lift";
+            }
+            sb.Append("lifted=").Append(HeadAgainstGate());
+            LeftClick(into);
+            sb.Append(" moved=").Append(HeadAgainstGate());
+            if (HandEmpty() && into.Slot.itemKey == key)
+            {
+                LeftClick(into);
+            }
+            if (!HandEmpty())
+            {
+                LeftClick(from);
+            }
+            sb.Append(" back=").Append(HeadAgainstGate());
+            return sb.Append(' ').Append(key).Append(HandEmpty() ? "" : "; still held").ToString();
+        }
+
+        // the window refreshed as a move refreshes it, then the head and the gate
+        private static string HeadAgainstGate()
+        {
+            Refresh();
+            ContainerPolicy.Carried(_mn, out int count, out int max);
+            string head = "hidden";
+            for (int i = 0; i < _platesUsed && i < Plates.Count; i++)
+            {
+                Plate p = Plates[i];
+                if (p.IsGroupFrame && p.Group == GroupOwn && p.CarryText != null && p.CarryText.gameObject.activeInHierarchy)
+                {
+                    head = p.CarryText.text.Replace(' ', '_');
+                }
+            }
+            return head + "|" + count + "/" + max;
         }
 
         // The pointer reached a new item's cell: it has been seen, and it says so
@@ -717,6 +866,10 @@ namespace IslandUI
             if (cell.Icon != null)
             {
                 Theme.PlaceSlotIcon(cell.Icon, CellBox);
+            }
+            if (cell.Heavy != null)
+            {
+                Theme.PlaceHeavyMark(cell.Heavy, CellBox);
             }
             // (the vicinity's count sits on its badge, placed with it: VicinityCell)
             if (cell.Count != null && !cell.Vicinity)

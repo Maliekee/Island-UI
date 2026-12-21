@@ -172,10 +172,10 @@ namespace IslandUI.UI
         // heading can never fail silently again.
         public const float CaptionH = 11f;
 
-        // A SECTION HEADING, defined once. The browser labels a workbench group
-        // with it and the Inventory labels a container group with it, so the two
-        // read at the same weight instead of drifting apart.
-        public const float SectionRowHeight = 16f;
+        // One tintable chevron for folding sections and opening value pickers.
+        public const string FoldMark = "kit_fold";
+        public static readonly Vector2 FoldSize = new Vector2(6.5f, 4.33f);
+        public const float SectionRowHeight = Slot.CraftPitch * 0.5f;
         public const float SectionIconSize = 12f;
 
         // discovered from the live scene (fake-null on sprites detects reloads)
@@ -1531,6 +1531,152 @@ namespace IslandUI.UI
                 new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, slice);
             sprite.hideFlags = HideFlags.HideAndDontSave;
             return sprite;
+        }
+
+        // THE HEAVY-ITEM MARK (Island UI 0.9.11, design A): the game's own carry
+        // weight, ui_skill_carry, the sprite vanilla's slots show on an item that
+        // counts toward the carry limit (InventoryManager, the slot's "carry"
+        // child), centred on the top
+        // edge of a cell so both upper corners stay free for the star and the
+        // tool badge. A thin cream edge is baked round it: the charcoal weight
+        // alone sinks into dark fur and the action bar's dark ground.
+        //
+        // The game's sprite, read from a vanilla slot (inactive children included)
+        // or by name; until it is loaded the mark is not drawn, and asked again a
+        // second later - never a missing sprite cached for good.
+        private static Sprite _heavyWeight;
+        private static float _heavyTriedAt = -10f;
+        private static readonly Color HeavyEdge = ParseColor("#F4E4C7", Color.white);
+        // the weight's width against the cell's box: 18 px of a 64 px cell with
+        // its one-pixel edge, and its top one pixel above the cell's (the rows
+        // are 3 px apart, so the overlap stays shallow)
+        public const float HeavyWidth = 0.31f;
+        public const float HeavyRise = 0.016f;
+
+        public static Sprite HeavyWeight(ManagersScript mn)
+        {
+            if (_heavyWeight != null)
+            {
+                return _heavyWeight;
+            }
+            if (Time.unscaledTime - _heavyTriedAt < 1f)
+            {
+                return null;
+            }
+            _heavyTriedAt = Time.unscaledTime;
+            Sprite source = CarrySource(mn);
+            if (source != null)
+            {
+                _heavyWeight = BuildEdged(source, HeavyEdge, 4);
+                Plugin.Log.LogInfo($"Theme: heavy-item mark built from '{source.name}'");
+            }
+            return _heavyWeight;
+        }
+
+        private static Sprite CarrySource(ManagersScript mn)
+        {
+            InventoryManager inv = mn != null ? mn.inventory : null;
+            for (int i = 0; inv != null && inv.itemSlot != null && i < inv.itemSlot.Length && i < 40; i++)
+            {
+                Transform carry = inv.itemSlot[i] != null ? inv.itemSlot[i].transform.Find("carry") : null;
+                Image image = carry != null ? carry.GetComponent<Image>() : null;
+                if (image != null && image.sprite != null)
+                {
+                    return image.sprite;
+                }
+            }
+            Sprite[] all = Resources.FindObjectsOfTypeAll<Sprite>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] != null && all[i].name == "ui_skill_carry")
+                {
+                    return all[i];
+                }
+            }
+            return null;
+        }
+
+        // A sprite with an `edge`-coloured rim `width` source pixels wide round its
+        // shape, the art itself drawn over it. Mipmapped: a 70 px weight is shown
+        // at a quarter of that, and bilinear alone would shimmer it.
+        private static Sprite BuildEdged(Sprite source, Color edge, int width)
+        {
+            try
+            {
+                Rect r = Blueprint.SourceRect(source);
+                int sw = Mathf.Max(1, (int)r.width);
+                int sh = Mathf.Max(1, (int)r.height);
+                Color32[] art = Blueprint.ReadSprite(source, sw, sh);
+                int w = sw + 2 * width;
+                int h = sh + 2 * width;
+                var px = new Color32[w * h];
+                for (int y = 0; y < sh; y++)
+                {
+                    for (int x = 0; x < sw; x++)
+                    {
+                        px[(y + width) * w + x + width] = art[y * sw + x];
+                    }
+                }
+                Color32[] rim = px;
+                for (int i = 0; i < width; i++)
+                {
+                    rim = Grow(rim, w, h);
+                }
+                Color32 ink = edge;
+                for (int i = 0; i < px.Length; i++)
+                {
+                    float a = px[i].a / 255f;
+                    float under = rim[i].a / 255f;
+                    // the art over the rim, "over" compositing
+                    float outA = a + under * (1f - a);
+                    if (outA <= 0f)
+                    {
+                        px[i] = new Color32(0, 0, 0, 0);
+                        continue;
+                    }
+                    float k = under * (1f - a);
+                    px[i] = new Color32(
+                        (byte)Mathf.Clamp((px[i].r * a + ink.r * k) / outA, 0f, 255f),
+                        (byte)Mathf.Clamp((px[i].g * a + ink.g * k) / outA, 0f, 255f),
+                        (byte)Mathf.Clamp((px[i].b * a + ink.b * k) / outA, 0f, 255f),
+                        (byte)Mathf.Clamp(outA * 255f, 0f, 255f));
+                }
+                var tex = new Texture2D(w, h, TextureFormat.RGBA32, true);
+                tex.hideFlags = HideFlags.HideAndDontSave;
+                tex.wrapMode = TextureWrapMode.Clamp;
+                tex.filterMode = FilterMode.Trilinear;
+                tex.SetPixels32(px);
+                tex.Apply(true);
+                Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, w, h), new Vector2(0.5f, 0.5f), 100f, 0,
+                    SpriteMeshType.FullRect);
+                sprite.hideFlags = HideFlags.HideAndDontSave;
+                return sprite;
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning($"Theme: could not edge '{source.name}': {e.Message} - drawn without its edge");
+                return source;
+            }
+        }
+
+        // The mark's image on a cell of `box` units: centred on the top edge, over
+        // the icon, never hit-tested. Off until a heavy item paints it.
+        public static Image HeavyMark(Transform cell, float box)
+        {
+            var go = Owned.New("Heavy");
+            go.transform.SetParent(cell, false);
+            var mark = go.AddComponent<Image>();
+            mark.raycastTarget = false;
+            mark.preserveAspect = true;
+            PlaceHeavyMark(mark, box);
+            go.SetActive(false);
+            return mark;
+        }
+
+        public static void PlaceHeavyMark(Image mark, float box)
+        {
+            float w = box * HeavyWidth;
+            Place(mark, (box - w) * 0.5f, -box * HeavyRise, w, w * 1.03f);
         }
 
         // The favourite mark: a five-pointed star, generated for the same

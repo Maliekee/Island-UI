@@ -94,9 +94,9 @@ namespace IslandUI
                 return true;
             }
             // vanilla refuses an oversized carry item outright (:318). Cascading one
-            // into the pack would smuggle it past a gate that exists on purpose.
-            if (mn.npcMN != null && mn.npcMN.CheckCarrySize(tmpItem.itemKey)
-                && !mn.npcMN.CarriableCheck())
+            // into the pack would smuggle it past a gate that exists on purpose: the
+            // gate's carry limit refused, the game's own pickup refuses it and says so.
+            if (ContainerPolicy.RefusesYours(mn, tmpItem.itemKey, null, out _))
             {
                 return true;
             }

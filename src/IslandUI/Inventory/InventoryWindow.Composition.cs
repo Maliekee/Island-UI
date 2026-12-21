@@ -77,18 +77,14 @@ namespace IslandUI
             // keeps inside it, or the rule cuts its first and last rows
             float pad = IsDossier(group) ? DossierPadTop : GroupPadY();
             float padFoot = IsDossier(group) ? DossierPadFoot : GroupPadY();
-            float floor = Mathf.Max(MarginY, _groupHi[bagGroup])
-                + PlateGap + CloseChipSize * 0.5f;
+            float lift = PlateGap + CloseChipSize * 0.5f;
             // THE TARGET'S SHEET CLEARS THE UNIT, bag or no bag. With the bag
             // window shut its floor was the screen's margin, so a page taller
             // than the room above the unit hung down over the act row. It
-            // scrolls instead.
-            if (group == GroupCharacter)
-            {
-                floor = Mathf.Max(floor, UnitStanding() + PlateGap + CloseChipSize * 0.5f);
-            }
-            // ...or, floated to the left slot, the slot's floor (Float.cs)
-            floor = FloatFloor(group, floor);
+            // scrolls instead. Floated, the slot's floor; and on the bag window
+            // wherever the two share x, in flight too (SheetFloor, Float.cs).
+            float floor = group == GroupCharacter ? SheetFloor(bagGroup, lift)
+                : Mathf.Max(MarginY, _groupHi[bagGroup]) + lift;
             float other = 0f;
             Plate sheet = null;
             for (int i = 0; i < _platesUsed; i++)

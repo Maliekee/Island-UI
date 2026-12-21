@@ -38,6 +38,17 @@ namespace IslandUI
             internal string Far;
             internal float FarW;
             internal int Edge;
+            internal Vector3 Aim;           // the world point it stands over or points to (LightAims)
+            internal Vector3 Feet;          // ...and the ground under it: their feet, or a door (SeenAt)
+            // BEHIND A DOOR (SeenAt): beside that door, a little faded, and the
+            // target marker's Inside chip once under the column (ColumnAtDoors)
+            internal bool Behind;
+            internal bool Inside;           // they are in the house, you out: "Inside"; else "Outside"
+            internal DoorChip Chip;         // made when it first carries one
+            internal CanvasGroup Fade;
+            internal LightMarker Lead;      // the top of the column it stands in at a door, or null
+            internal int InColumn, ColumnSize = 1;
+            internal bool StackUp;          // a column waiting on the bottom rim grows up from its lead
         }
 
         private static GameObject _combatLayer;
@@ -51,6 +62,9 @@ namespace IslandUI
         private const float RiseHold = 1.5f;    // s the body's highest is kept before it may settle
         private const float RiseFall = .3f;     // m/s it then settles
         private const float RiseClimb = 1.5f;   // m/s the marker glides to it
+        private const float BehindAlpha = .8f;  // a plate behind a door, faded: behind a wall
+        private const float DoorSideLift = 1f;  // m over the door's foot its plate stands, beside the doorway
+        private const float DoorHalf = .8f;     // m from a door's middle to its side, where the plate starts
 
         internal static void TickCombatMarkers(ManagersScript mn)
         {
@@ -152,9 +166,11 @@ namespace IslandUI
             }
             if (used > 0)
             {
+                ColumnAtDoors(used);
                 for (int edge = RimBottom; edge <= RimRight; edge++) { SpreadOnRim(used, edge); }
                 StackOverCrowd(used);
-                for (int i = 0; i < used; i++) { FinishLightMarker(LightMarkers[i], parent, floor, plaque, plaqueUp); }
+                for (int i = 0; i < used; i++) { if (LightMarkers[i].Lead == null) { FinishLightMarker(LightMarkers[i], parent, floor, plaque, plaqueUp); } }
+                for (int i = 0; i < used; i++) { if (LightMarkers[i].Lead != null) { FinishLightMarker(LightMarkers[i], parent, floor, plaque, plaqueUp); } }
             }
             for (int i = used; i < LightMarkers.Count; i++)
             {
@@ -518,6 +534,9 @@ namespace IslandUI
             m.Faint = LightTrack(m.Root, "Faint", "combat_faint_fill", LightFaintY, LightFaintH, out m.FaintFill);
             m.HealthRuler = new SheetRow { Go = m.Health.gameObject };
             m.StunRuler = new SheetRow { Go = m.Faint.gameObject };
+            m.Fade = go.AddComponent<CanvasGroup>();
+            m.Fade.blocksRaycasts = false;
+            m.Fade.interactable = false;
             return m;
         }
 
@@ -598,16 +617,29 @@ namespace IslandUI
             // kept (Peak), settling back slowly (RiseFall) only once no beat has
             // reached it for that long; the marker glides to it (RiseClimb), so a
             // beat, a bob or a lunge never shakes it
-            Vector3 feet = who.transform.position;
+            // BEHIND A DOOR - in a house or a tent while you are out, its room 25 m
+            // under it, or out while you are in - it stands at that door (SeenAt):
+            // the arrow pointed down into the ground, or up into the sky. BESIDE
+            // the doorway, not over it: centred over a tent a plate read as the
+            // tent's hitpoints. A little faded, behind a wall, and the target
+            // marker's Inside chip under it (once under a column, ColumnAtDoors).
+            Vector3 feet = SeenAt(who, out bool behind, out DoorNPC house);
+            m.Behind = behind;
+            m.Inside = house != null;
+            float fade = behind ? BehindAlpha : 1f;
+            if (m.Fade.alpha != fade) { m.Fade.alpha = fade; }
             Vector3 up = camera.transform.up;
-            float raw = m.Body != null ? m.Body.bounds.max.y - feet.y + .05f : LightLift;
+            float raw = behind ? DoorSideLift : m.Body != null ? m.Body.bounds.max.y - feet.y + .05f : LightLift;
             float now = Time.unscaledTime, dt = Time.unscaledDeltaTime;
-            if (m.Rise < 0f) { m.Rise = m.Peak = raw; m.PeakAt = now; }
+            // a door does not bob: there at once, and kept there
+            if (m.Rise < 0f || behind) { m.Rise = m.Peak = raw; m.PeakAt = now; }
             if (raw >= m.Peak) { m.Peak = raw; m.PeakAt = now; }
             else if (now - m.PeakAt > RiseHold) { m.Peak = Mathf.MoveTowards(m.Peak, raw, RiseFall * dt); }
             m.Rise = Mathf.MoveTowards(m.Rise, m.Peak, RiseClimb * dt);
             float rise = m.Rise;
             Vector3 head = feet + up * (rise / Mathf.Max(.2f, up.y));
+            m.Aim = head;
+            m.Feet = feet;
             Vector3 screen = camera.WorldToScreenPoint(head);
             // out of sight by its head: one standing close below you, its feet
             // under the screen's edge, is still in sight, and was pinned there
@@ -630,6 +662,23 @@ namespace IslandUI
             float roomY = off ? ArrowGap + Mathf.Max(ArrowH, FarH) * MarkerScale + 3f : 0f;
             m.Wanted = local;
             float w = LightW * MarkerScale, h = LightH * MarkerScale;
+            if (behind && !off)
+            {
+                // ITS LEFT END PAST THE BUILDING'S SIDE, on the screen's right (its
+                // left, where the right has no room): a village tent's door is its
+                // middle, so past the doorway's side was still on the tent. From
+                // in a room, past the way out's side.
+                Vector3 side = camera.WorldToScreenPoint(head + camera.transform.right * DoorHalf);
+                float rightPx = side.x, leftPx = 2f * camera.WorldToScreenPoint(head).x - side.x;
+                if (ExteriorOnScreen(house, camera, out float l, out float rr)) { leftPx = Mathf.Min(leftPx, l); rightPx = Mathf.Max(rightPx, rr); }
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(rightPx, screen.y), uiCam, out Vector2 beside);
+                local.x = beside.x + w * .5f + 4f;
+                if (local.x + w * .5f > parent.rect.xMax - 6f)
+                {
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(leftPx, screen.y), uiCam, out beside);
+                    local.x = beside.x - w * .5f - 4f;
+                }
+            }
             Rect r = parent.rect;
             m.Bounds = Rect.MinMaxRect(r.xMin + w * .5f + 6f + roomX, floor + roomY,
                 r.xMax - w * .5f - 6f - roomX, (off ? ceiling : r.yMax - 6f) - h - roomY);
@@ -654,7 +703,7 @@ namespace IslandUI
             // hundreds and heavy thousands, so a giant's bar reads denser than a
             // mouse's. Its marks count the pools, so they are the numbers the
             // Observation skill keeps from a stranger, as on the target's marker.
-            float trackW = LightW - 2f * LightPad;
+            float trackW = LightW - 2f * LightPad;   // the bars' length, with the glyph or not
             bool placed = PaintMarkerRuler(m.HealthRuler, Observe.Sees(who, Observe.Life) ? (float)who.maxLife : 0f, trackW, LightHpH);
             if (placed || hpMoved) { ShadeMarkerRuler(m.HealthRuler, hp); }
             placed = PaintMarkerRuler(m.StunRuler, Observe.Sees(who, Observe.Faint) ? (float)who.maxFaint : 0f, trackW, LightFaintH);
@@ -668,6 +717,18 @@ namespace IslandUI
         private static void FinishLightMarker(LightMarker m, RectTransform parent, float floor, Rect plaque, bool plaqueUp)
         {
             float w = LightW * MarkerScale, h = LightH * MarkerScale;
+            if (m.Lead != null)
+            {
+                // in a column at a door: under its lead (over it, growing up from
+                // the bottom rim)
+                Vector3 lead = m.Lead.Root.localPosition;
+                float x = lead.x;
+                float y = lead.y + (m.Lead.StackUp ? 1f : -1f) * (h + 1f) * m.InColumn;
+                if (m.Rim != null && m.Rim.Built) { PlaceRimArrow(m.Rim, parent, null, 0f, Vector2.zero, Vector2.zero, Vector2.zero, floor, out _); }
+                m.Push = Vector2.zero;
+                m.Root.localPosition = new Vector3(x, y, 0f);
+                return;
+            }
             Vector2 local = m.Local;
             // never over the plaque: under it, as the world marker steps
             if (plaqueUp && local.x + w * .5f > plaque.xMin && local.x - w * .5f < plaque.xMax && local.y + h > plaque.yMin - 4f)
@@ -685,6 +746,60 @@ namespace IslandUI
             }
             m.Push = push;
             m.Root.localPosition = new Vector3(local.x + push.x, local.y + push.y, 0f);
+        }
+
+        // SEVERAL BEHIND ONE DOOR stand in one small column at it: the first
+        // painted leads - it keeps its place, or its place on the rim with the
+        // arrow and the distance - and the rest stand under it (over it, when
+        // it waits on the bottom rim), with no arrow of their own. ONE Inside
+        // chip for the column - the target marker's (WorldMarker.Door.cs) -
+        // under its last plate, as under the target's marker; over its top
+        // when it grows up from the bottom rim, where the arrow is under it.
+        private static void ColumnAtDoors(int used)
+        {
+            for (int i = 0; i < used; i++)
+            {
+                LightMarker m = LightMarkers[i];
+                m.Lead = null;
+                m.InColumn = 0;
+                m.ColumnSize = 1;
+                if (!m.Behind) { DoorChipOff(m.Chip); }
+            }
+            float h = LightH * MarkerScale;
+            for (int i = 0; i < used; i++)
+            {
+                LightMarker m = LightMarkers[i];
+                if (!m.Behind) { continue; }
+                for (int j = 0; j < i; j++)
+                {
+                    LightMarker lead = LightMarkers[j];
+                    if (!lead.Behind || lead.Lead != null || (lead.Feet - m.Feet).sqrMagnitude > .01f) { continue; }
+                    m.Lead = lead;
+                    m.InColumn = lead.ColumnSize++;
+                    m.Edge = RimNone;
+                    m.Far = null;
+                    break;
+                }
+            }
+            for (int i = 0; i < used; i++)
+            {
+                LightMarker m = LightMarkers[i];
+                if (!m.Behind || m.Lead != null) { continue; }
+                m.StackUp = m.Edge == RimBottom;
+                float tall = (h + 1f) * (m.ColumnSize - 1) + DoorTagExtra * MarkerScale;
+                // room for the column and its chip inside the bounds the lead keeps
+                if (m.StackUp) { m.Local.y = Mathf.Min(m.Local.y, m.Bounds.yMax - tall); }
+                else { m.Local.y = Mathf.Max(m.Local.y, m.Bounds.yMin + tall); }
+            }
+            for (int i = 0; i < used; i++)
+            {
+                LightMarker m = LightMarkers[i];
+                if (!m.Behind) { continue; }
+                LightMarker lead = m.Lead ?? m;
+                if (m.InColumn != lead.ColumnSize - 1) { DoorChipOff(m.Chip); continue; }
+                if (m.Chip == null || !m.Chip.Built) { m.Chip = BuildDoorChip(m.Root); }
+                PaintDoorChip(m.Chip, m.Inside, LightW, lead.StackUp ? -DoorTagExtra : LightH + DoorTagGap);
+            }
         }
 
         // MARKERS WAITING ON ONE SIDE OF THE RIM stand apart along it: a crowd
@@ -731,16 +846,19 @@ namespace IslandUI
             for (int i = 1; i < used; i++)
             {
                 LightMarker m = LightMarkers[i];
-                if (m.Edge != RimNone) { continue; }
+                if (m.Edge != RimNone || m.Lead != null) { continue; }
                 for (int pass = 0; pass < i; pass++)
                 {
                     bool moved = false;
                     for (int j = 0; j < i; j++)
                     {
                         LightMarker o = LightMarkers[j];
-                        if (o.Edge != RimNone || Mathf.Abs(o.Local.x - m.Local.x) >= w * .8f
-                            || Mathf.Abs(o.Local.y - m.Local.y) >= h + 1f) { continue; }
-                        m.Local.y = o.Local.y + h + 1f;
+                        // a column at a door stands as one, as tall as it is
+                        float tall = (h + 1f) * (o.ColumnSize - 1) + (o.Behind ? DoorTagExtra * MarkerScale : 0f);
+                        float below = o.StackUp ? 0f : tall, above = o.StackUp ? tall : 0f;
+                        if (o.Edge != RimNone || o.Lead != null || Mathf.Abs(o.Local.x - m.Local.x) >= w * .8f
+                            || m.Local.y >= o.Local.y + h + 1f + above || m.Local.y <= o.Local.y - h - 1f - below) { continue; }
+                        m.Local.y = o.Local.y + h + 1f + above;
                         moved = true;
                     }
                     if (!moved) { break; }
@@ -826,6 +944,129 @@ namespace IslandUI
                 }
             }
             return on + " of " + near + " on you";
+        }
+
+        // For the harness, a fight across a door: "<you> <them> [metres] [count]", each
+        // out, tent (a village tent: not one you built) or house (one you built),
+        // and them also same (your room). The room nearest you of your kind (or
+        // of theirs, when you are out) is the first; them in a room of another
+        // kind or out go to that one's next nearest, or `metres` south of the
+        // first one's door (and you too, when out), so it is up the screen. You
+        // go in and out through the door (DoorScript.UseDoor), as the game sets
+        // GameManager.tmpHouse; they are put down, a village tent's people with
+        // no nMove.house, as there. `count` of the fight go (all if not given);
+        // the rest are sent 80 m east, out of the picture. A village's tents are switched off while you
+        // are far from it: "go tent" first takes you outside the nearest one.
+        internal static string HarnessRooms(string spec)
+        {
+            string[] words = (spec ?? "").Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
+            string you = words.Length > 0 ? words[0] : "out", them = words.Length > 1 ? words[1] : "tent";
+            float metres = words.Length > 2 && float.TryParse(words[2], out float m) ? m : 12f;
+            int count = words.Length > 3 && int.TryParse(words[3], out int c) ? c : int.MaxValue;
+            PlayerMove p = _mn != null && _mn.gameMN != null ? _mn.gameMN.pMove : null;
+            if (p == null || _mn.buildMN == null) { return "no game"; }
+            // out first, through the way out of the room you are in
+            if (_mn.gameMN.tmpHouse != 0 || p.transform.position.y < -IndoorsDrop)
+            {
+                DoorScript exit = null;
+                float near = float.MaxValue;
+                foreach (DoorScript d in Object.FindObjectsOfType<DoorScript>())
+                {
+                    if (d.name != "in_door") { continue; }
+                    float far = (d.transform.position - p.transform.position).sqrMagnitude;
+                    if (far < near) { near = far; exit = d; }
+                }
+                if (exit != null) { exit.UseDoor(p.gameObject); }
+            }
+            DoorNPC first = NearestRoom(you != "out" && you != "go" ? you : them, p.transform.position, null);
+            if (first == null) { return "no " + (you != "out" ? you : them); }
+            if (you == "go" || !first.gameObject.activeInHierarchy)
+            {
+                p.transform.position = first.door.transform.position + Vector3.back * metres;
+                _lastHere = p.transform.position;
+                return "went to " + first.name + " " + Fmt(p.transform.position) + (you == "go" ? "" : ": switched off, call again");
+            }
+            DoorNPC theirs = them == "out" ? null : them == "same" || you == "out" ? first : NearestRoom(them, p.transform.position, first);
+            if (them != "out" && theirs == null) { return "no second " + them; }
+            Vector3 outside = first.door.transform.position + Vector3.back * metres;
+            Vector3 put = theirs != null ? theirs.transform.Find("in").position : outside + Vector3.forward * 4f;
+            int moved = 0;
+            var names = new System.Text.StringBuilder();
+            for (int i = 0; i < CombatList.Count; i++)
+            {
+                CommonStates who = CombatList.At(i).Who;
+                if (who == null || who.dead != 0 || !who.gameObject.activeInHierarchy) { continue; }
+                if (moved >= count) { who.transform.position = outside + Vector3.right * 80f; continue; }
+                who.transform.position = put + new Vector3((moved % 3 - 1) * 1.2f, .2f, moved / 3 * 1.2f);
+                names.Append(moved++ > 0 ? "," : "").Append(Word(who.charaName));
+            }
+            if (you == "out") { p.transform.position = outside; }
+            else { first.door.UseDoor(p.gameObject); }
+            _lastHere = p.transform.position;
+            return moved + " to " + (theirs != null ? theirs.name + " " + Fmt(put) : "outside " + Fmt(put)) + ", you "
+                + (you == "out" ? "outside " : "in " + first.name + " ") + Fmt(p.transform.position) + " tmpHouse " + _mn.gameMN.tmpHouse
+                + " moved=" + names;
+        }
+
+        // the room of that kind nearest `here` but `not`: one with a room under it,
+        // switched on if one is
+        private static DoorNPC NearestRoom(string kind, Vector3 here, DoorNPC not)
+        {
+            DoorNPC best = null;
+            float bestD = float.MaxValue;
+            foreach (DoorNPC d in Resources.FindObjectsOfTypeAll<DoorNPC>())
+            {
+                Transform inside = d.door != null && d.gameObject.scene.IsValid() ? d.transform.Find("in") : null;
+                if (d == not || inside == null || inside.position.y > d.transform.position.y - IndoorsDrop) { continue; }
+                bool built = false;
+                foreach (ItemInfo h in _mn.buildMN.houses) { if (h != null && h.gameObject == d.gameObject) { built = true; break; } }
+                if (built != (kind == "house")) { continue; }
+                // a village's: the stage's generated places, not a story event's set
+                if (!built && d.transform.root.name != "BG") { continue; }
+                // a switched-on one first: one switched off has no floor yet
+                float far = (d.door.transform.position - here).sqrMagnitude + (d.gameObject.activeInHierarchy ? 0f : 1e8f);
+                if (far < bestD) { bestD = far; best = d; }
+            }
+            return best;
+        }
+
+        private static string Word(string name) => (name ?? "?").Replace(' ', '_');
+
+        private static string Fmt(Vector3 v) => v.x.ToString("0.0") + "/" + v.y.ToString("0.0") + "/" + v.z.ToString("0.0");
+
+        // harness: each light marker up - whose, how far over you they stand,
+        // how far over you the point it stands over or points to is, what that
+        // point stands on (seen: self, or the door it is - in_door or out_door),
+        // the distance it says and the rim it waits on
+        internal static string LightAims()
+        {
+            GameObject player = _mn != null && _mn.gameMN != null ? _mn.gameMN.player : null;
+            if (player == null) { return "no game"; }
+            var sb = new System.Text.StringBuilder();
+            float y = player.transform.position.y;
+            int n = 0;
+            foreach (LightMarker m in LightMarkers)
+            {
+                if (m.Who == null || !m.Root.gameObject.activeSelf) { continue; }
+                if (n++ > 0) { sb.Append("; "); }
+                sb.Append(Word(m.Who.charaName)).Append(" dy=").Append((m.Who.transform.position.y - y).ToString("0.0"))
+                    .Append(" aim=").Append((m.Aim.y - y).ToString("0.0"))
+                    .Append(" seen=").Append(SeenWhat(m))
+                    .Append(" chip=").Append(m.Chip != null && m.Chip.Built && m.Chip.Plate.gameObject.activeSelf ? 1 : 0)
+                    .Append(" col=").Append(m.Behind ? m.InColumn + "/" + (m.Lead ?? m).ColumnSize : "-")
+                    .Append(" far=").Append(m.Far != null ? m.Far.Replace(" ", "") : "-")
+                    .Append(" edge=").Append(m.Edge == RimBottom ? "bottom" : m.Edge == RimTop ? "top" : m.Edge == RimLeft ? "left" : m.Edge == RimRight ? "right" : "none");
+            }
+            return n == 0 ? "none" : sb.ToString();
+        }
+
+        private static string SeenWhat(LightMarker m)
+        {
+            foreach (DoorScript d in Object.FindObjectsOfType<DoorScript>())
+            {
+                if ((d.transform.position - m.Feet).sqrMagnitude < .01f) { return d.name; }
+            }
+            return (m.Feet - m.Who.transform.position).sqrMagnitude < .01f ? "self" : "?";
         }
 
         // For the harness, the rulers' test (Forgejo #88): the combat list's pools

@@ -238,6 +238,11 @@ namespace IslandUI
                 return;
             }
             __result = true;
+            // the custom view lists past the vanilla grid's last button: no button to light
+            if (100 + slotID >= __instance.itemSlot.Length)
+            {
+                return;
+            }
             __instance.itemSlot[100 + slotID].GetComponent<Button>().interactable = true;
             __instance.itemSlot[100 + slotID].GetComponent<Image>().color = new Color(1f, 1f, 1f, 1f);
         }

@@ -101,17 +101,8 @@ namespace IslandUI
         // the inventory's leather (look 07, InventoryWindow.Leather.cs): the close
         // key's ivory cut wide, its word in the HUD's serif, no band behind them
         public bool Leather;
-        // the vicinity's foot (facelift look 02, InventoryWindow.Vicinity.cs): the
-        // leather's painted buttons, each as wide as its word, flush right
-        public bool Vicinity;
         // Last N slots form a separate, right-aligned navigation/transfer group.
         public int RightCount;
-        // Room kept at the row's left end for its owner's own controls (the
-        // vicinity window's family chips): the band still spans the row, the
-        // sockets share only what is left.
-        public float LeftReserve;
-        // the vicinity's verbs: where the leftmost one starts, once laid out
-        public float VicLeft { get; private set; }
         public float Height { get; private set; } = H;
         private string _pressedName;
         private readonly Image _band;
@@ -251,14 +242,13 @@ namespace IslandUI
         public void Layout(float x, float y, float w)
         {
             if (IconMode) { LayoutIcons(x, y, w); return; }
-            if (Vicinity) { LayoutVicinity(x, y, w); return; }
             int left = 0, right = 0;
             for (int i = 0; i < Sockets; i++)
             {
                 if (_slots[i] == null && (Compact || i >= ShapeSockets)) { continue; }
                 if (i >= Sockets - RightCount) { right++; } else { left++; }
             }
-            float room = w - LeftReserve;
+            float room = w;
             // on the leather there is no band to keep a margin inside: the keys run
             // to the grid's own edges, flush under its last row
             float padX = Leather ? 0f : PadX;
@@ -279,49 +269,12 @@ namespace IslandUI
                 bool trailing = i >= Sockets - RightCount;
                 int row = trailing ? (wrap ? rows - 1 : 0) : li / capacity;
                 float sx = trailing ? x + w - padX - right * (sw + SocketGap) + SocketGap + ri++ * (sw + SocketGap)
-                    : x + padX + LeftReserve + (li++ % capacity) * (sw + SocketGap);
+                    : x + padX + (li++ % capacity) * (sw + SocketGap);
                 Theme.Place(_sockets[i], sx, y + padY + row * (SocketH + SocketGap), sw, SocketH);
                 Theme.Place(_words[i], 0f, 0f, sw, SocketH);
                 float ih = SocketH - 2f;
                 Theme.Place(_art[i], (sw - ih) * 0.5f, 1f, ih, ih);
             }
-        }
-
-        // .frame-button: 39 px, 15 px either side of its word, 7 apart
-        private void LayoutVicinity(float x, float y, float w)
-        {
-            float px = UI.Facelift.Px;
-            float h = 39f * px;
-            Height = h;
-            Theme.Place(_band, x, y, w, h);
-            float right = x + w;
-            for (int i = Sockets - 1; i >= 0; i--)
-            {
-                bool shown = _slots[i] != null;
-                _sockets[i].gameObject.SetActive(shown);
-                if (!shown) { continue; }
-                VicinityWord(_words[i]);
-                float word = _words[i].GetPreferredValues(_slots[i].Label ?? "").x;
-                float sw = word + 30f * px;
-                right -= sw;
-                Theme.Place(_sockets[i], right, y, sw, h);
-                Theme.Place(_words[i], 0f, 0f, sw, h);
-                Theme.Place(_art[i], (sw - 29f * px) * 0.5f, (h - 29f * px) * 0.5f, 29f * px, 29f * px);
-                right -= 7f * px;
-            }
-            VicLeft = right + 7f * px;
-        }
-
-        // the roster's tab words (7.5 units), not the design's 16 px: the vicinity
-        // read small beside the roster it swaps with
-        public const float VicWordPx = 24f;
-
-        private static void VicinityWord(TextMeshProUGUI word)
-        {
-            UI.Facelift.Face(word, true, true, UI.Facelift.VicShade);
-            word.enableAutoSizing = false;
-            word.fontSize = VicWordPx * UI.Facelift.Px;
-            word.alignment = TextAlignmentOptions.Center;
         }
 
         private void LayoutIcons(float x, float y, float w)
@@ -501,11 +454,6 @@ namespace IslandUI
                 {
                     Theme.KitSkin(_sockets[i], down ? "kit_inv_key_down" : hot ? "kit_inv_key_hot" : "kit_inv_key", 8);
                 }
-                else if (Vicinity && !IconMode)
-                {
-                    UI.Facelift.Skin(_sockets[i], UI.Facelift.Id("vicinity-button",
-                        UI.Facelift.Pick(!live, down, false, lit, hot)));
-                }
                 else if (Shed && !IconMode)
                 {
                     Theme.KitSkin(_sockets[i], "kit_shed_block", 14);
@@ -554,20 +502,7 @@ namespace IslandUI
                 _art[i].color = filled && !live ? paper ? new Color(ink.r, ink.g, ink.b, 0.44f) : new Color(ink.r * 0.7f, ink.g * 0.7f, ink.b * 0.7f, 0.4f) : ink;
                 _words[i].alpha = a;
                 _words[i].color = Enamel ? EnamelCream : lit ? Theme.KitInk : Theme.KitCream;
-                if (Vicinity && !IconMode)
-                {
-                    // the painted button carries its own state and its own fade; the
-                    // word is faded to match, never the button twice
-                    ShedWord(_words[i], false);
-                    VicinityWord(_words[i]);
-                    _sockets[i].color = Color.white;
-                    float wa = live || !filled ? 1f : 0.45f;
-                    _words[i].color = new Color(UI.Facelift.VicFoot.r, UI.Facelift.VicFoot.g, UI.Facelift.VicFoot.b, wa);
-                    _art[i].color = new Color(1f, 1f, 1f, wa);
-                    // a press sinks the word one pixel; the target stays put
-                    _words[i].rectTransform.anchoredPosition = new Vector2(0f, down ? -UI.Facelift.Px : 0f);
-                }
-                else if (Leather && !IconMode)
+                if (Leather && !IconMode)
                 {
                     // the key's word: the HUD's serif in the close's dark chestnut
                     ShedWord(_words[i], false);
@@ -604,7 +539,7 @@ namespace IslandUI
             // here each frame drew the first pass's rail over it, its frame level
             // with the name tab instead of under it
             if (Enamel && !IconMode) { AnimeHud.Skin(_band, "rail"); }
-            _band.color = Shed || Leather || Vicinity ? Color.clear : Color.white;
+            _band.color = Shed || Leather ? Color.clear : Color.white;
         }
 
         // THE BOARD'S TARGET DOCK (art/hud-anime-v1, section 3), in its pixels from the
@@ -835,6 +770,31 @@ namespace IslandUI
             {
                 tag.Rect.SetAsLastSibling();
             }
+        }
+
+        // a filled socket under this screen point: a press there is the act's, so
+        // the window's drag leaves it (InventoryWindow.InvHandleAt)
+        public bool SocketAt(Vector2 screen)
+        {
+            for (int i = 0; i < Sockets; i++)
+            {
+                if (_slots[i] != null && _sockets[i].gameObject.activeInHierarchy
+                    && RectTransformUtility.RectangleContainsScreenPoint(_sockets[i].rectTransform, screen, null))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // the first filled socket's rect, for the harness's spots (HarnessInvHandleMap)
+        public RectTransform FirstSocket()
+        {
+            for (int i = 0; i < Sockets; i++)
+            {
+                if (_slots[i] != null && _sockets[i].gameObject.activeInHierarchy) { return _sockets[i].rectTransform; }
+            }
+            return null;
         }
 
         // The pointer, polled as every surface in this UI is. Returns true while

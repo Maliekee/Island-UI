@@ -426,7 +426,7 @@ namespace IslandUI
         {
             return who != null && SummonPendingField != null
                 && (data.itemType == ItemData.ItemType.NPC || data.itemType == ItemData.ItemType.Animal)
-                && MadIsland.FreeMode.FreeNpcRoom.Active == null;   // free mode summons over the session, later
+                && !Shared.GameCompat.FreeNpcRoomOpen();   // free mode summons over the session, later
         }
 
         private static readonly System.Reflection.FieldInfo SummonPendingField =

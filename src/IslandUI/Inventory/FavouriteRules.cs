@@ -85,12 +85,6 @@ namespace IslandUI
             KeptUntil = Time.unscaledTime + 1.6f;
         }
 
-        // would this take a favourite out of your inventory?
-        internal static bool Leaves(InventoryManager inv, ItemSlot from, ItemSlot to)
-        {
-            return Favourites.Any && Favourites.IsFavourite(from) && !FavouriteMoves.Yours(inv, to);
-        }
-
         // Only the HAND: a transit slot's step inside a game move (EquipItem's
         // equipSlot, a swap's stockSlot) is refused at that move's door, never
         // halfway through it, where the item would be stranded in the transit slot.
@@ -98,11 +92,13 @@ namespace IslandUI
         [HarmonyPatch(typeof(InventoryManager), nameof(InventoryManager.SlotToSlot))]
         private static bool KeepPlace(InventoryManager __instance, ItemSlot from, ItemSlot to)
         {
-            if (!ReferenceEquals(from, __instance.hoverSlot) || !Leaves(__instance, from, to))
+            // anywhere not yours asks the move gate, which holds the rule
+            if (!ReferenceEquals(from, __instance.hoverSlot) || FavouriteMoves.Yours(__instance, to)
+                || !ContainerPolicy.Refuses(Mn(), from, null, out int caution))
             {
                 return true;
             }
-            Refuse();
+            ContainerPolicy.Say(Mn(), caution);
             return false;
         }
 
@@ -142,13 +138,15 @@ namespace IslandUI
         [HarmonyPatch(typeof(InventoryManager), nameof(InventoryManager.QuickMove))]
         private static bool KeepQuickMove(InventoryManager __instance, int slotID)
         {
+            // across to whatever is open: the move gate's "not yours", which holds the
+            // rule (no container named: the game's own NPCToNPCCheck asks its bag)
             ItemSlot[] slots = __instance.itemSlot;
-            if (!Favourites.Any || slots == null || slotID < 0 || slotID >= slots.Length
-                || !Favourites.IsFavourite(slots[slotID]))
+            if (slots == null || slotID < 0 || slotID >= slots.Length
+                || !ContainerPolicy.Refuses(Mn(), slots[slotID], null, out int caution))
             {
                 return true;
             }
-            Refuse();
+            ContainerPolicy.Say(Mn(), caution);
             return false;
         }
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using IslandUI.UI;
 using TMPro;
 using UnityEngine;
@@ -222,7 +223,23 @@ namespace IslandUI
             return sb.ToString();
         }
 
-        private static void ScanReach(List<InventorySlot> into)
+        // Transfers and Ctrl-click always read ReachScan. Cache the optional display
+        // order alongside it so we only classify rows on a scan, not every bind.
+        private static readonly List<InventorySlot> ReachGrouped = new List<InventorySlot>();
+
+        internal static void ChangeVicinityOrder()
+        {
+            InvalidateReachScan();
+            if (_reachOpen && _slotView == ViewReach)
+            {
+                ForgetVicHold();
+                _reachScroll = 0f;
+                _reachAnchor = null;
+                Invalidate();
+            }
+        }
+
+        private static void ScanReach(List<InventorySlot> into, bool forDisplay = false)
         {
             Vector3 here = _mn.gameMN.pMove.transform.position;
             // a loose item taken or emptied since the scan is not drawn a second longer
@@ -241,13 +258,14 @@ namespace IslandUI
                 _reachScanAge = Time.unscaledTime;
                 _reachScanDirty = false;
             }
-            for (int i = 0; i < ReachScan.Count; i++)
+            var rows = forDisplay && Settings.VicinityGroupByType.Value ? ReachGrouped : ReachScan;
+            for (int i = 0; i < rows.Count; i++)
             {
                 // a cached container can be broken between scans; Unity's null
                 // is the destroyed check as well as the missing one
-                if (ReachScan[i] != null)
+                if (rows[i] != null)
                 {
-                    into.Add(ReachScan[i]);
+                    into.Add(rows[i]);
                 }
             }
         }
@@ -397,7 +415,7 @@ namespace IslandUI
             }
         }
 
-        // ONE ORDER, NEAREST FIRST: chests, people's bags and bodies together, so
+        // BASE ORDER, NEAREST FIRST: chests, people's bags and bodies together, so
         // the bag of the one standing beside you is at the top - it was always
         // last, people's bags going after every chest, by name. The scan runs
         // every second, and people walk, so a band could move under the pointer:
@@ -410,18 +428,23 @@ namespace IslandUI
 
         private static bool ReachOrderHeld()
         {
-            if (!Settings.VicinityHoldOrder.Value)
+            return ReachOrderHeldAt(Input.mousePosition);
+        }
+
+        private static bool ReachOrderHeldAt(Vector2 point)
+        {
+            if (!_reachOpen || RosterView || !Settings.VicinityHoldOrder.Value)
             {
-                return false;   // the setting: always nearest first
+                return false;
             }
             return (_reachPanel != null && _reachPanel.gameObject.activeInHierarchy
-                && RectTransformUtility.RectangleContainsScreenPoint(_reachPanel, Input.mousePosition, _renameCam));
+                && RectTransformUtility.RectangleContainsScreenPoint(_reachPanel, point, _renameCam));
         }
 
         private static void OrderReach(Vector3 center, List<InventorySlot> list)
         {
             Dictionary<InventorySlot, int> was = null;
-            if (ReachOrderHeld() && ReachOrderWas.Count > 0)
+            if (VicHoldNow() && ReachOrderWas.Count > 0)
             {
                 was = new Dictionary<InventorySlot, int>();
                 for (int i = 0; i < ReachOrderWas.Count; i++)
@@ -451,21 +474,46 @@ namespace IslandUI
                 }
                 return far[a].CompareTo(far[b]);
             });
-            // A ROW THAT BELONGS HIGHER while the order holds: nearer, by more than
-            // a step, than a row listed above it (Vicinity.cs paints its arrow)
+            // Keep the section of a frozen row even after its holder despawns.
+            // GroupBy preserves the scan order inside each section.
             ReachHigher.Clear();
-            if (was != null)
+            ReachGrouped.Clear();
+            if (!VicHoldNow() || !Settings.VicinityGroupByType.Value)
             {
-                float above = -1f;
-                for (int i = 0; i < list.Count; i++)
+                VicSections.Clear();
+            }
+            if (Settings.VicinityGroupByType.Value)
+            {
+                foreach (var group in list.GroupBy(VicSectionOf).OrderBy(g => g.Key))
                 {
-                    float d = far[list[i]];
-                    if (d < above - HigherBy)
+                    foreach (InventorySlot row in group)
                     {
-                        ReachHigher.Add(list[i]);
+                        ReachGrouped.Add(row);
+                        VicSections[row] = group.Key;
                     }
-                    above = Mathf.Max(above, d);
+                    if (was != null)
+                    {
+                        MarkNearerRows(group, far);
+                    }
                 }
+            }
+            else if (was != null)
+            {
+                MarkNearerRows(list, far);
+            }
+        }
+
+        private static void MarkNearerRows(IEnumerable<InventorySlot> rows, Dictionary<InventorySlot, float> far)
+        {
+            float above = -1f;
+            foreach (InventorySlot row in rows)
+            {
+                float d = far[row];
+                if (d < above - HigherBy)
+                {
+                    ReachHigher.Add(row);
+                }
+                above = Mathf.Max(above, d);
             }
         }
 

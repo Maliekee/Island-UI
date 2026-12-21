@@ -7,7 +7,7 @@ namespace IslandUI
     // THE CRAFTING WINDOW AS A BLUEPRINT (the catalogue sheet, of three mockups).
     // The recipe card's own material (`UI/Blueprint.cs`): Prussian blue
     // under a double rule, the name and the filter as a title block, a section as
-    // a ruled band, and every recipe on one square of the sheet's grid - the cell
+    // a single rule, and every recipe on one square of the sheet's grid - the cell
     // pitch IS the grid's major square.
     //
     // WHAT YOU CAN MAKE IS THERE IN COLOUR; WHAT YOU CANNOT IS ONLY A DRAWING.
@@ -15,7 +15,7 @@ namespace IslandUI
     // It paints over whatever ApplyCraftSurface decided.
     internal static partial class BrowserShell
     {
-        private const float SheetHeaderSize = 8.5f;
+        private const float SheetHeaderSize = 7f;
         private static readonly string DimHex = "#" + ColorUtility.ToHtmlStringRGB(UI.Blueprint.Dim);
 
         private static void ApplySheet()
@@ -46,8 +46,7 @@ namespace IslandUI
             if (_collapseAllPlate != null)
             {
                 UI.Theme.KitSkin(_collapseAllPlate, "kit_bp_box", 6);
-                _collapseAllPlate.color = UI.Blueprint.Ink;
-                _collapseAllArrow.color = UI.Blueprint.Ink;
+                UpdateCollapseAllArrow();
             }
             Letter(_noMatches, UI.Blueprint.Dim);
             if (_headers != null)
@@ -89,8 +88,27 @@ namespace IslandUI
             UI.Theme.FlattenType(text);
         }
 
-        // A section is a ruled band: its name lettered in capitals, a rule running
-        // from the name to the fold arrow, and the band closed by a rule beneath.
+        // Only the hovered row needs repainting. The whole line is a target.
+        private static void HighlightHeader(int row)
+        {
+            if (_hotHeader != null && _hotHeader.Row == row) return;
+            if (_hotHeader != null && _hotHeader.Go != null)
+            {
+                _hotHeader.Highlight.enabled = false;
+                _hotHeader.Label.color = _hotHeader.Arrow.color = _hotHeader.Icon.color = UI.Blueprint.Ink;
+            }
+            _hotHeader = null;
+            if (row < 0) return;
+            foreach (HeaderView h in _headers)
+            {
+                if (h.Row != row || !h.Go.activeSelf) continue;
+                h.Highlight.enabled = true;
+                h.Label.color = h.Arrow.color = h.Icon.color = UI.Blueprint.Lit;
+                _hotHeader = h;
+                break;
+            }
+        }
+
         // A group's mark is already a stencil (CraftGroups.Mark): lettered in the
         // ink as it is, where a bench's item is made a drawing. `count` >= 0 is
         // the section's size, set after the name in the dim ink.
@@ -98,10 +116,11 @@ namespace IslandUI
         {
             if (h.Rule == null)
             {
-                h.Rule = UI.Blueprint.Rule(h.Go.transform, "Rule", 0.42f);
-                h.Under = UI.Blueprint.Rule(h.Go.transform, "Under", 0.6f);
-                h.Rule.transform.SetSiblingIndex(0);
-                h.Under.transform.SetSiblingIndex(0);
+                h.Rule = UI.Blueprint.Rule(h.Go.transform, "Rule", 0.35f);
+                h.Highlight = UI.Blueprint.Rule(h.Go.transform, "Hover", 0.08f);
+                h.Highlight.transform.SetSiblingIndex(0);
+                h.Highlight.enabled = false;
+                UI.Theme.Place(h.Highlight, -2.5f, 0.75f, h.Rect.sizeDelta.x + 5f, UI.Theme.SectionRowHeight - 1.5f);
             }
             if (h.Label.font != UI.Blueprint.Face || h.Label.fontSize != SheetHeaderSize)
             {
@@ -109,8 +128,9 @@ namespace IslandUI
                 h.Label.fontSize = SheetHeaderSize;
                 h.Label.fontStyle = FontStyles.Normal;
             }
+            h.Label.overflowMode = TextOverflowModes.Ellipsis;
             h.Label.text = count >= 0
-                ? text.ToUpperInvariant() + "<color=" + DimHex + "><size=82%>  " + count + "</size></color>"
+                ? text.ToUpperInvariant() + "<color=" + DimHex + "><size=86%>  " + count + "</size></color>"
                 : text.ToUpperInvariant();
             if (hasIcon && mark)
             {
@@ -126,11 +146,9 @@ namespace IslandUI
                 }
             }
             float width = h.Rect.sizeDelta.x;
-            float textEnd = RowTextInset + (hasIcon ? 15f : 0f) + h.Label.GetPreferredValues(h.Label.text).x + 5f;
-            float ruleEnd = width - CollapseAllW;
+            float textEnd = RowTextInset + (hasIcon ? MarkSpace : 0f) + h.Label.GetPreferredValues(h.Label.text).x + 4f;
             float mid = UI.Theme.SectionRowHeight * 0.5f;
-            UI.Theme.Place(h.Rule, textEnd, mid - 0.2f, Mathf.Max(0f, ruleEnd - textEnd), 0.4f);
-            UI.Theme.Place(h.Under, -2.5f, UI.Theme.SectionRowHeight - 0.5f, width + 5f, 0.4f);
+            UI.Theme.Place(h.Rule, textEnd, mid - 0.16f, Mathf.Max(0f, width - 9f - textEnd), 0.32f);
         }
 
         // A recipe on its square of the grid: in colour when you can make it, a

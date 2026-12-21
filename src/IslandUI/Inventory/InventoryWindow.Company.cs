@@ -949,7 +949,8 @@ namespace IslandUI
                 const float cw = 6f, ch = 4f;
                 float cx = right - cw - 0.5f, cy = nameH + 0.6f;
                 Color ink = line.On || Hot(row, 1) ? Theme.DossierInk : Theme.DossierSoft;
-                FormImage(row, "kit_chevron", 0, ink, cx, cy, cw, ch);
+                var arrow = FormImage(row, Theme.FoldMark, 0, ink, cx, cy, cw, ch);
+                Tilt(arrow, cx + cw * 0.5f, cy + ch * 0.5f, line.On ? 0f : 90f);
                 FormHit(row, 1, cx - 2f, nameH, cw + 2.5f, h - nameH);
                 row.TipZones.Add(new Rect(cx - 2f, nameH, cw + 2.5f, h - nameH));
                 row.TipTexts.Add(line.On ? Shared.Loc.Get("company.fix.fold", "Click to fold the fix") : Shared.Loc.Get("company.fix.unfold", "There is a fix: click to see it"));

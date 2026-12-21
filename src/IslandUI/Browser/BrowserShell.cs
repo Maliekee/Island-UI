@@ -48,12 +48,11 @@ namespace IslandUI
         private const float SearchTopMargin = 2f;
         private const float CollapseAllW = 18f;     // expand/collapse-all toggle
         private const float SwitchW = 26f;          // sections by bench | by group
-        private const float GroupMarkSize = 10f;    // a group heading's tab icon
-        private const float HeaderGap = 3f;         // between header-row controls
-        // Text sits this far inside its row. The tabs and the filter field get it
-        // from their plates' padding; a section header has no plate, so it has to
-        // be applied by hand or its label lands short of every label above it.
-        private const float RowTextInset = 5f;
+        private const float GridToggleW = UI.Slot.HeaderH;
+        private const float GroupMarkSize = 7.25f;
+        private const float HeaderGap = 3f;
+        private const float MarkSpace = 10f;
+        private const float RowTextInset = 1f;
         // WI-6: the tab bar owns a row of its own. Sharing the search row was the
         // first attempt and it does not fit — the plate is only ~145 units wide
         // (GridColumns x CellPitch), and two tabs plus a search well wide enough
@@ -115,20 +114,24 @@ namespace IslandUI
             public RectTransform Rect;
             public TextMeshProUGUI Label;
             public Image Icon;      // bench item sprite; hidden when none
-            public Image Arrow;     // disclosure triangle (▼ open / ▶ collapsed)
+            public Image Arrow;
             public Image Rule;      // the blueprint's rule from the name to the arrow
-            public Image Under;     // ...and the one that closes the band
+            public Image Highlight;
+            public int Row;
         }
 
         private struct RowDef
         {
+            // Scroll offsets stay in recipe pitches. A heading occupies half a pitch.
+            public float Top;
+            public float Height => Header == null ? 1f : UI.Theme.SectionRowHeight / CellPitch;
+            public float End => Top + Height;
             public string Header;     // non-null => header row
             public Sprite HeaderIcon; // bench icon beside the label
             public bool HeaderMark;   // ...or a group's mark: a stencil, shown as it is
-            public int Count;         // header rows: the section's recipes, -1 = not shown
+            public int Count;         // header rows: matching recipes, including folded ones
             public bool Collapsed;    // header rows: section folded shut
             public int[] Recipes;     // length = columns, -1 = empty cell
-            public string Note;       // a quiet line instead of recipes: an open group with none
         }
 
         // collapsed state per section label; survives rebuilds and reopens.
@@ -203,6 +206,9 @@ namespace IslandUI
         private static UnityEngine.UI.Image _collapseAllArrow;
         private static RectTransform _switch;                 // sections: by bench | by group
         private static Image _switchLit, _switchBench, _switchGroups;
+        private static Image _gridToggle, _gridMark;
+        private static bool _canFold, _anyExpanded;
+        private static HeaderView _hotHeader;
         private static UI.KitTooltip _switchTip;
         private static TMPro.TextMeshProUGUI _noMatches;      // empty-state message
         private static int _matchCount;
@@ -335,7 +341,8 @@ namespace IslandUI
             }
             // the field ends short of the section switch as well as the pill
             UI.SlotFilter.Attach(_shellRect, mn, UI.Slot.Inset, UI.Slot.Height - UI.Slot.PadTop, dark: true,
-                reserve: UI.Slot.PillReserve + SwitchW + HeaderGap);
+                reserve: UI.Slot.PillReserve + SwitchW + GridToggleW + 2f * HeaderGap);
+            HandTokensToField();
         }
 
         // The shared search field lives inside our bar while the custom grid
@@ -345,11 +352,14 @@ namespace IslandUI
         // described the FIELD, and the field does not live here any more.
         private static void UpdateSearchFeedback()
         {
-            // matches out of everything, as the vicinity and the roster count
-            _filter.SetCount(_filter.Active ? _matchCount + "/" + _recipeTotal : "");
+            // matches out of everything, as the vicinity and the roster count -
+            // but with tokens standing at the field's left the total goes, so the
+            // few units left are the typing's
+            _filter.SetCount(!FilterOn ? "" : TokensOn ? _matchCount.ToString()
+                : _matchCount + "/" + _recipeTotal);
             if (_noMatches != null)
             {
-                _noMatches.gameObject.SetActive(_filter.Active && _matchCount == 0);
+                _noMatches.gameObject.SetActive(FilterOn && _matchCount == 0);
                 _noMatches.text = Shared.Loc.Get("craft.no_matches", "No matches");
             }
         }
@@ -581,14 +591,14 @@ namespace IslandUI
             var caArrowGo = Owned.New("Arrow");
             caArrowGo.transform.SetParent(_collapseAllGo.transform, false);
             _collapseAllArrow = caArrowGo.AddComponent<Image>();
-            _collapseAllArrow.sprite = UI.Theme.Triangle;
+            _collapseAllArrow.sprite = UI.Theme.Kit("kit_fold_all", 0);
             _collapseAllArrow.raycastTarget = false;
             var caArrowRect = (RectTransform)caArrowGo.transform;
             caArrowRect.anchorMin = new Vector2(0.5f, 0.5f);
             caArrowRect.anchorMax = new Vector2(0.5f, 0.5f);
             caArrowRect.pivot = new Vector2(0.5f, 0.5f);
             caArrowRect.anchoredPosition = Vector2.zero;
-            caArrowRect.sizeDelta = new Vector2(8f, 8f);
+            caArrowRect.sizeDelta = new Vector2(7f, 7f);
             BuildSwitch();
 
             _noMatches =UI.Theme.MakeText(_content, "NoMatches",
@@ -702,7 +712,7 @@ namespace IslandUI
             {
                 font = reference.font;
             }
-            _headers = new HeaderView[poolRows];
+            _headers = new HeaderView[poolRows * 2]; // even a page of folded headings fits
             float width = columns * CellPitch - 5f;
             for (int i = 0; i < _headers.Length; i++)
             {
@@ -712,7 +722,6 @@ namespace IslandUI
                 rect.anchorMin = new Vector2(0f, 1f);
                 rect.anchorMax = new Vector2(0f, 1f);
                 rect.pivot = new Vector2(0f, 0.5f);
-                rect.sizeDelta = new Vector2(width, 20f);
                 rect.sizeDelta = new Vector2(width, UI.Theme.SectionRowHeight);
                 // Ink on the parchment surface. It was AccentGold, which was
                 // right when the grid sat on a dark plate — and now the
@@ -734,24 +743,17 @@ namespace IslandUI
                 labelRect.anchorMax = Vector2.one;
                 labelRect.offsetMin = Vector2.zero;
                 labelRect.offsetMax = Vector2.zero;
-                // disclosure triangle on the COLLAPSE-ALL PILL'S COLUMN. "Fold this
-                // section" and "fold every section" are the same control at two
-                // scopes, one directly above the other, so they must share a
-                // vertical line — and it is the pill that cannot move, since its
-                // arrow is centred in a plate flush to the grid's right edge. Half
-                // the pill's width IS that centre; a hand-tuned inset here was 5
-                // units off it and read as a wobble.
                 var arrowGo = Owned.New("Arrow");
                 arrowGo.transform.SetParent(go.transform, false);
                 var arrow = arrowGo.AddComponent<Image>();
-                arrow.sprite = UI.Theme.Triangle;
+                arrow.sprite = UI.Theme.Kit(UI.Theme.FoldMark, 0);
                 arrow.raycastTarget = false;
                 var arrowRect = (RectTransform)arrowGo.transform;
                 arrowRect.anchorMin = new Vector2(1f, 0.5f);
                 arrowRect.anchorMax = new Vector2(1f, 0.5f);
                 arrowRect.pivot = new Vector2(0.5f, 0.5f);
-                arrowRect.anchoredPosition = new Vector2(-(CollapseAllW / 2f), 0f);
-                arrowRect.sizeDelta = new Vector2(8f, 8f);
+                arrowRect.anchoredPosition = new Vector2(-4f, 0f);
+                arrowRect.sizeDelta = UI.Theme.FoldSize;
                 // bench icon beside the label, like the detail card's Bench row
                 var iconGo = Owned.New("Icon");
                 iconGo.transform.SetParent(go.transform, false);
@@ -964,21 +966,45 @@ namespace IslandUI
 
         // ---------- row model ----------
 
+        private static float ContentRows => Rows.Count == 0 ? 0f : Rows[Rows.Count - 1].End;
+
+        private static void AddRow(RowDef row)
+        {
+            row.Top = ContentRows;
+            Rows.Add(row);
+        }
+
+        // First row whose bottom is below this offset. The end of the list
+        // maps to Rows.Count, including the empty list.
+        private static int RowAt(float offset)
+        {
+            int lo = 0, hi = Rows.Count;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (Rows[mid].End <= offset) lo = mid + 1;
+                else hi = mid;
+            }
+            return lo;
+        }
+
         private static void RebuildRows(InventoryManager inv, ManagersScript mn)
         {
             Rows.Clear();
             _matchCount = 0;
             CraftInfo[] recipes = mn.craftMN.craftData[0].craftInfo;
             int columns = Mathf.Max(1, _poolColumns);
-            bool grouped = Settings.GroupRecipesBy.Value != Settings.RecipeGrouping.None;
-            // the game's groups are counted on their headings (the mockup's D)
-            bool counted = Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.GameGroup;
+            bool grouped = !Settings.RecipesFlat;
+            // The source map and recipe unlocks may change even if the array is reused.
+            _countedVersion = -1;
+            bool groupMark = Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.GameGroup;
             string currentGroup = null;
             int headerRow = -1;
-            int nextGroup = 0;   // the game's groups: the next one not yet headed
             var buffer = new List<int>(columns);
 
-            for (int i = 0; i < recipes.Length && i < inv.craftCount; i++)
+            // every recipe: the pooled rows have no button limit (the clamp to the
+            // vanilla grid's 500 is for the vanilla grid only)
+            for (int i = 0; i < recipes.Length; i++)
             {
                 if (recipes[i] == null)
                 {
@@ -995,27 +1021,19 @@ namespace IslandUI
                     if (group != currentGroup)
                     {
                         FlushRow(buffer, columns);
-                        if (counted)
-                        {
-                            nextGroup = EmptyGroupsUpTo((int)CraftGroups.Of(mn, recipes[i]), nextGroup, columns);
-                        }
                         headerRow = Rows.Count;
-                        Rows.Add(new RowDef
+                        AddRow(new RowDef
                         {
                             Header = group,
                             HeaderIcon = HeaderIconOf(mn, recipes[i]),
-                            HeaderMark = counted,
-                            Count = counted ? 0 : -1,
+                            HeaderMark = groupMark,
                             Collapsed = IsCollapsed(group),
                         });
                         currentGroup = group;
                     }
-                    if (counted)
-                    {
-                        RowDef head = Rows[headerRow];
-                        head.Count++;
-                        Rows[headerRow] = head;
-                    }
+                    RowDef head = Rows[headerRow];
+                    head.Count++;
+                    Rows[headerRow] = head;
                     if (IsCollapsed(currentGroup))
                     {
                         _matchCount++; // still a filter match, just folded away
@@ -1030,44 +1048,9 @@ namespace IslandUI
                 }
             }
             FlushRow(buffer, columns);
-            if (counted)
-            {
-                EmptyGroupsUpTo(CraftGroups.Count, nextGroup, columns);
-            }
-            _recipeTotal = _filter.Active ? CountInReach(inv, mn) : _matchCount;
+            _recipeTotal = FilterOn ? CountInReach(inv, mn) : _matchCount;
             UpdateCollapseAllArrow();
             UpdateSwitch();
-        }
-
-        // The game's groups keep every heading, an empty one too (count 0, and a quiet
-        // "none" when it is open), so the index never changes shape under a search.
-        // Heads the groups from `from` up to (not including) `upTo`; returns the next.
-        private static int EmptyGroupsUpTo(int upTo, int from, int columns)
-        {
-            for (int g = from; g < upTo && g < CraftGroups.Count; g++)
-            {
-                var group = (CraftGroups.Group)g;
-                string label = CraftGroups.Label(group);
-                bool collapsed = IsCollapsed(label);
-                Rows.Add(new RowDef
-                {
-                    Header = label,
-                    HeaderIcon = CraftGroups.Mark(group),
-                    HeaderMark = true,
-                    Count = 0,
-                    Collapsed = collapsed,
-                });
-                if (!collapsed)
-                {
-                    var none = new int[columns];
-                    for (int c = 0; c < columns; c++)
-                    {
-                        none[c] = -1;
-                    }
-                    Rows.Add(new RowDef { Note = Shared.Loc.Get("craft.group.none", "None"), Recipes = none });
-                }
-            }
-            return Mathf.Max(from, upTo + 1);
         }
 
         // The innate menu's recipes before the search projected them, counted by
@@ -1102,7 +1085,7 @@ namespace IslandUI
             {
                 row[i] = i < buffer.Count ? buffer[i] : -1;
             }
-            Rows.Add(new RowDef { Recipes = row });
+            AddRow(new RowDef { Recipes = row });
             buffer.Clear();
         }
 
@@ -1110,6 +1093,7 @@ namespace IslandUI
         internal sealed class RecipePlace
         {
             public string Query;
+            public CraftGroups.Group? Group;
             public float Scroll;
             public bool DefaultCollapsed;
             public Dictionary<string, bool> Groups;
@@ -1118,6 +1102,7 @@ namespace IslandUI
         internal static RecipePlace CaptureRecipePlace() => new RecipePlace
         {
             Query = _filter.Query,
+            Group = GroupToken,
             Scroll = _scroll,
             DefaultCollapsed = _defaultCollapsed,
             Groups = new Dictionary<string, bool>(CollapsedGroups),
@@ -1127,6 +1112,7 @@ namespace IslandUI
         {
             if (place == null || _inv == null) return;
             if (_filter.Field != null) _filter.Field.text = place.Query;
+            GroupToken = place.Group;
             _defaultCollapsed = place.DefaultCollapsed;
             CollapsedGroups.Clear();
             foreach (var group in place.Groups) CollapsedGroups[group.Key] = group.Value;
@@ -1146,7 +1132,31 @@ namespace IslandUI
         {
             int panel = RevealPanel;
             RevealPanel = 0;
-            if (panel == 0 || Settings.GroupRecipesBy.Value != Settings.RecipeGrouping.SourceBench) return;
+            // the holder's station is pinned: its recipes are the whole list
+            if (_stationPinned)
+            {
+                _stationPinned = false;
+                return;
+            }
+            if (panel == 0 || (Settings.GroupRecipesBy.Value != Settings.RecipeGrouping.SourceBench
+                && Settings.GroupRecipesBy.Value != Settings.RecipeGrouping.None)) return;
+            if (Settings.RecipesFlat)
+            {
+                // A station shortcut still leads to its first visible recipe.
+                CraftInfo[] recipes = mn.craftMN.craftData[0].craftInfo;
+                foreach (RowDef row in Rows)
+                {
+                    foreach (int i in row.Recipes)
+                    {
+                        if (i < 0 || !AggregatedCrafting.SourceOf.TryGetValue(recipes[i], out int source)
+                            || source != panel) continue;
+                        if (row.Top < _scroll || row.End > _scroll + VisibleRows())
+                            _scroll = Mathf.Clamp(row.Top, 0f, MaxScroll());
+                        return;
+                    }
+                }
+                return;
+            }
             string group = Sections.PanelLabel(mn, panel);
             if (IsCollapsed(group))
             {
@@ -1157,8 +1167,8 @@ namespace IslandUI
             {
                 if (Rows[row].Header != group) continue;
                 // the head and its first row in view already: the scroll stays
-                if (row < _scroll || row + 2 > _scroll + VisibleRows())
-                    _scroll = Mathf.Clamp(row, 0, MaxScroll());
+                if (Rows[row].Top < _scroll || Rows[row].End + 1f > _scroll + VisibleRows())
+                    _scroll = Mathf.Clamp(Rows[row].Top, 0f, MaxScroll());
                 break;
             }
         }
@@ -1167,17 +1177,20 @@ namespace IslandUI
         {
             if (recipe == null || _mn == null || _inv == null) return;
             // Filtering swaps the actual vanilla recipe array. A navigated-to
-            // ingredient must enter that array before its Craft button can work.
+            // ingredient must enter that array before its Craft button can work,
+            // so the whole filter goes, as the field's x drops it: the words, the
+            // pinned terms, the group and the bench - any one left could still
+            // hide the recipe.
             if (System.Array.IndexOf(_mn.craftMN.craftData[0].craftInfo, recipe) < 0
                 && RecipeCatalog.IsReachable(RecipeCatalog.Of(recipe)))
             {
-                _filter.Clear();
+                DropWholeFilter();
                 AggregatedCrafting.Refill(_inv);
             }
             SelectFromCard(recipe);
             if (SelectedRecipe < 0) return;
-            string group = Sections.GroupLabel(_mn, recipe);
-            if (IsCollapsed(group))
+            string group = Settings.RecipesFlat ? null : Sections.GroupLabel(_mn, recipe);
+            if (group != null && IsCollapsed(group))
             {
                 CollapsedGroups[group] = false;
                 RebuildRows(_inv, _mn);
@@ -1185,8 +1198,8 @@ namespace IslandUI
             for (int row = 0; row < Rows.Count; row++)
             {
                 if (Rows[row].Recipes == null || System.Array.IndexOf(Rows[row].Recipes, SelectedRecipe) < 0) continue;
-                if (row < _scroll || row >= _scroll + VisibleRows())
-                    _scroll = Mathf.Clamp(row - 1, 0, MaxScroll());
+                if (Rows[row].Top < _scroll || Rows[row].End > _scroll + VisibleRows())
+                    _scroll = Mathf.Clamp(row > 0 ? Rows[row - 1].Top : 0f, 0f, MaxScroll());
                 break;
             }
             BindVisible();
@@ -1231,50 +1244,34 @@ namespace IslandUI
             ItemCard.NotifyChanged();
         }
 
-        private static void RefreshAfterFold()
-        {
-            RebuildRows(_inv, _mn);
-            CraftingPatches.BeginSweepWindow();
-            BindVisible();
-            CraftingPatches.EndSweepWindow();
-        }
-
-        // the pill's arrow mirrors the dominant state: ▼ = something to collapse,
-        // ▶ = everything folded; hidden entirely when there are no sections
+        // Keep the disabled button in place so changing the view moves no controls.
         private static void UpdateCollapseAllArrow()
         {
             if (_collapseAllGo == null)
             {
                 return;
             }
-            bool anyHeader = false;
-            bool anyExpanded = false;
+            _canFold = _anyExpanded = false;
             for (int i = 0; i < Rows.Count; i++)
             {
                 if (Rows[i].Header != null)
                 {
-                    anyHeader = true;
+                    _canFold = true;
                     if (!Rows[i].Collapsed)
                     {
-                        anyExpanded = true;
+                        _anyExpanded = true;
                         break;
                     }
                 }
             }
-            if (_collapseAllGo.activeSelf != anyHeader)
-            {
-                _collapseAllGo.SetActive(anyHeader);
-            }
+            _collapseAllPlate.color = _collapseAllArrow.color = _canFold
+                ? UI.Blueprint.Ink : UI.Blueprint.WithAlpha(UI.Blueprint.Ink, 0.35f);
             _collapseAllArrow.rectTransform.localRotation =
-                Quaternion.Euler(0f, 0f, anyExpanded ? 0f : 90f);
+                Quaternion.Euler(0f, 0f, _anyExpanded || !_canFold ? 0f : 90f);
         }
 
-        // THE SECTION SWITCH, between the filter and the collapse-all pill: the
-        // list's headings are the benches (where a recipe is made) or the game's
-        // own recipe groups (CraftGroups), the tabs the game's window has and this
-        // one hides. With the headings folded, the groups are an index. The choice
-        // is GroupRecipesBy, kept in the config like the window's other view
-        // settings; ItemType or None, set there by hand, light neither half.
+        // Order and section visibility are independent. Changing order while
+        // flat keeps the continuous grid and every active filter token.
         private static void BuildSwitch()
         {
             var go = Owned.New("SectionSwitch");
@@ -1283,7 +1280,7 @@ namespace IslandUI
             _switch.anchorMin = new Vector2(1f, 1f);
             _switch.anchorMax = new Vector2(1f, 1f);
             _switch.pivot = new Vector2(1f, 1f);
-            _switch.anchoredPosition = new Vector2(-(CollapseAllW + HeaderGap), 0f);
+            _switch.anchoredPosition = new Vector2(-(CollapseAllW + GridToggleW + 2f * HeaderGap), 0f);
             _switch.sizeDelta = new Vector2(SwitchW, UI.Slot.HeaderH);
             var litGo = Owned.New("Lit");
             litGo.transform.SetParent(_switch, false);
@@ -1292,14 +1289,21 @@ namespace IslandUI
             _switchLit.color = UI.Blueprint.Ink;
             Image frame = UI.Theme.KitImage(_switch, "Frame", "kit_bp_box", 6, UI.Blueprint.Ink);
             Stretch(frame.rectTransform);
-            _switchBench = SwitchGlyph("Bench", "kit_bp_bench", 0.25f);
-            _switchGroups = SwitchGlyph("Groups", "kit_bp_index", 0.75f);
+            _switchBench = SwitchGlyph(_switch, "Bench", "kit_bp_bench", 0.25f);
+            _switchGroups = SwitchGlyph(_switch, "Groups", "kit_bp_index", 0.75f);
+
+            _gridToggle = UI.Theme.KitImage(_header, "FlatRecipes", "kit_bp_box", 6, UI.Blueprint.Ink);
+            RectTransform toggle = _gridToggle.rectTransform;
+            toggle.anchorMin = toggle.anchorMax = toggle.pivot = Vector2.one;
+            toggle.anchoredPosition = new Vector2(-(CollapseAllW + HeaderGap), 0f);
+            toggle.sizeDelta = new Vector2(GridToggleW, UI.Slot.HeaderH);
+            _gridMark = SwitchGlyph(toggle, "Grid", "kit_bp_flat", 0.5f);
             UpdateSwitch();
         }
 
-        private static Image SwitchGlyph(string name, string sprite, float x)
+        private static Image SwitchGlyph(Transform parent, string name, string sprite, float x)
         {
-            Image glyph = UI.Theme.KitImage(_switch, name, sprite, 0, UI.Blueprint.Ink);
+            Image glyph = UI.Theme.KitImage(parent, name, sprite, 0, UI.Blueprint.Ink);
             RectTransform rect = glyph.rectTransform;
             rect.anchorMin = new Vector2(x, 0.5f);
             rect.anchorMax = new Vector2(x, 0.5f);
@@ -1316,7 +1320,7 @@ namespace IslandUI
                 return;
             }
             Settings.RecipeGrouping mode = Settings.GroupRecipesBy.Value;
-            bool bench = mode == Settings.RecipeGrouping.SourceBench;
+            bool bench = mode == Settings.RecipeGrouping.SourceBench || mode == Settings.RecipeGrouping.None;
             bool groups = mode == Settings.RecipeGrouping.GameGroup;
             _switchLit.enabled = bench || groups;
             RectTransform lit = _switchLit.rectTransform;
@@ -1326,6 +1330,49 @@ namespace IslandUI
             lit.offsetMax = Vector2.zero;
             _switchBench.color = bench ? UI.Blueprint.Ground : UI.Blueprint.Ink;
             _switchGroups.color = groups ? UI.Blueprint.Ground : UI.Blueprint.Ink;
+            bool flat = Settings.RecipesFlat;
+            UI.Theme.KitSkin(_gridToggle, flat ? null : "kit_bp_box", flat ? 0 : 6);
+            _gridMark.color = flat ? UI.Blueprint.Ground : UI.Blueprint.Ink;
+        }
+
+        private static void SetFlat(bool flat)
+        {
+            if (Settings.RecipesFlat == flat) return;
+            // None in an older config means a flat list in source order.
+            if (Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.None)
+                Settings.GroupRecipesBy.Value = Settings.RecipeGrouping.SourceBench;
+            Settings.FlatRecipes.Value = flat;
+
+            // Keep the first visible recipe near the top when rows repack.
+            // At the start stay at the start, even with folded groups there.
+            int anchor = -1;
+            if (_scroll > 0f)
+            {
+                for (int i = RowAt(_scroll); i < Rows.Count && Rows[i].Top < _scroll + VisibleRows(); i++)
+                {
+                    if (Rows[i].Recipes == null) continue;
+                    anchor = Rows[i].Recipes[0];
+                    break;
+                }
+            }
+            RefreshAfterFold(anchor);
+        }
+
+        private static void RefreshAfterFold(int anchor = -1)
+        {
+            RebuildRows(_inv, _mn);
+            if (anchor >= 0)
+            {
+                foreach (RowDef row in Rows)
+                {
+                    if (row.Recipes == null || System.Array.IndexOf(row.Recipes, anchor) < 0) continue;
+                    _scroll = row.Top;
+                    break;
+                }
+            }
+            CraftingPatches.BeginSweepWindow();
+            BindVisible();
+            CraftingPatches.EndSweepWindow();
         }
 
         private static void SetSections(Settings.RecipeGrouping mode)
@@ -1336,6 +1383,8 @@ namespace IslandUI
             }
             // SettingChanged drops the open's unchanged-list cache; the refill
             // re-sorts the list (AggregatedCrafting.ApplyGrouping) and rebuilds it
+            if (Settings.GroupRecipesBy.Value == Settings.RecipeGrouping.None)
+                Settings.FlatRecipes.Value = true;
             Settings.GroupRecipesBy.Value = mode;
             _scroll = 0f;
             UpdateSwitch();
@@ -1343,32 +1392,39 @@ namespace IslandUI
         }
 
         private static int _switchTipGeneration = -1;
-        private static string _tipByBench, _tipByGroup;
+        private static string _tipByBench, _tipByGroup, _tipHide, _tipShow;
 
         // the switch's hover and press; true while the pointer is over it
         private static bool TickSwitch(Camera cam)
         {
             string tip = null;
-            if (_switch != null && _switch.gameObject.activeInHierarchy
-                && RectTransformUtility.ScreenPointToLocalPointInRectangle(_switch, Input.mousePosition, cam, out Vector2 local)
-                && _switch.rect.Contains(local))
+            bool toggle = _gridToggle != null && _gridToggle.gameObject.activeInHierarchy
+                && RectTransformUtility.RectangleContainsScreenPoint(_gridToggle.rectTransform, Input.mousePosition, cam);
+            Vector2 local = Vector2.zero;
+            if (toggle || (_switch != null && _switch.gameObject.activeInHierarchy
+                && RectTransformUtility.ScreenPointToLocalPointInRectangle(_switch, Input.mousePosition, cam, out local)
+                && _switch.rect.Contains(local)))
             {
                 bool groups = local.x > _switch.rect.center.x;
                 if (_switchTipGeneration != Shared.Loc.Generation)
                 {
                     _switchTipGeneration = Shared.Loc.Generation;
-                    _tipByBench = UI.TipCard.Titled(Shared.Loc.Get("craft.sections.by_bench", "Sections by bench"))
+                    _tipByBench = UI.TipCard.Titled(Shared.Loc.Get("craft.sections.by_bench", "Sort by bench"))
                         .Paragraph(Shared.Loc.Get("craft.sections.by_bench_tip",
                             "Each recipe under where it is made: by hand, then every bench and crafter in reach."));
-                    _tipByGroup = UI.TipCard.Titled(Shared.Loc.Get("craft.sections.by_group", "Sections by group"))
+                    _tipByGroup = UI.TipCard.Titled(Shared.Loc.Get("craft.sections.by_group", "Sort by group"))
                         .Paragraph(Shared.Loc.Get("craft.sections.by_group_tip",
                             "Each recipe under the game's own group: Facility, Weapon, Costume, Decoration, Food or Other."));
+                    string detail = Shared.Loc.Get("craft.sections.toggle_tip", "Keep the current order and filters.");
+                    _tipHide = UI.TipCard.Titled(Shared.Loc.Get("craft.sections.hide", "Hide sections")).Paragraph(detail);
+                    _tipShow = UI.TipCard.Titled(Shared.Loc.Get("craft.sections.show", "Show sections")).Paragraph(detail);
                 }
-                tip = groups ? _tipByGroup : _tipByBench;
                 if (Input.GetMouseButtonDown(0))
                 {
-                    SetSections(groups ? Settings.RecipeGrouping.GameGroup : Settings.RecipeGrouping.SourceBench);
+                    if (toggle) SetFlat(!Settings.RecipesFlat);
+                    else SetSections(groups ? Settings.RecipeGrouping.GameGroup : Settings.RecipeGrouping.SourceBench);
                 }
+                tip = toggle ? (Settings.RecipesFlat ? _tipShow : _tipHide) : (groups ? _tipByGroup : _tipByBench);
             }
             if (tip != null && _switchTip == null && _shellRect != null)
             {
@@ -1451,65 +1507,39 @@ namespace IslandUI
 
         private static float MaxScroll()
         {
-            return Mathf.Max(0f, Rows.Count - VisibleRows());
+            return Mathf.Max(0f, ContentRows - VisibleRows());
         }
 
         private static void BindVisible()
         {
             _scroll = Mathf.Clamp(_scroll, 0f, MaxScroll());
-            int firstRow = Mathf.FloorToInt(_scroll);
-            int lastRow = Mathf.Min(Rows.Count - 1, firstRow + Mathf.CeilToInt(VisibleRows()));
+            HighlightHeader(-1);
+            int firstRow = RowAt(_scroll);
+            float bottom = _scroll + VisibleRows();
             int cellCursor = 0;
             int headerCursor = 0;
             CraftInfo[] recipes = _mn.craftMN.craftData[0].craftInfo;
 
-            for (int row = firstRow; row <= lastRow; row++)
+            for (int row = firstRow; row < Rows.Count && Rows[row].Top < bottom; row++)
             {
-                float y = -((row - _scroll) * CellPitch + CellHalf + GridTop);
                 RowDef def = Rows[row];
-                if (def.Note != null)
-                {
-                    if (headerCursor < _headers.Length)
-                    {
-                        HeaderView note = _headers[headerCursor++];
-                        SheetHeader(note, "", false);
-                        note.Label.text = "<color=" + DimHex + ">" + def.Note + "</color>";
-                        note.Label.margin = new Vector4(RowTextInset, 0f, 0f, 0f);
-                        note.Icon.enabled = false;
-                        note.Arrow.enabled = false;
-                        note.Rule.enabled = false;
-                        note.Under.enabled = false;
-                        note.Rect.anchoredPosition = new Vector2(0f, y);
-                        if (!note.Go.activeSelf)
-                        {
-                            note.Go.SetActive(true);
-                        }
-                    }
-                    continue;
-                }
+                float y = -((def.Top + def.Height * 0.5f - _scroll) * CellPitch + GridTop);
                 if (def.Header != null)
                 {
                     if (headerCursor < _headers.Length)
                     {
                         HeaderView header = _headers[headerCursor++];
-                        header.Arrow.enabled = true;
-                        if (header.Rule != null)
-                        {
-                            header.Rule.enabled = true;
-                            header.Under.enabled = true;
-                        }
-                        header.Label.text = def.Header;
+                        header.Row = row;
                         bool hasIcon = def.HeaderIcon != null;
                         header.Icon.enabled = hasIcon;
                         header.Icon.sprite = def.HeaderIcon;
-                        float iconSize = def.HeaderMark ? GroupMarkSize : UI.Theme.SectionIconSize;
+                        float iconSize = def.HeaderMark ? GroupMarkSize : 9f;
                         header.Icon.rectTransform.sizeDelta = new Vector2(iconSize, iconSize);
-                        // ▼ open, ▶ collapsed (down-triangle rotated +90°)
                         header.Arrow.rectTransform.localRotation =
                             Quaternion.Euler(0f, 0f, def.Collapsed ? 90f : 0f);
                         // indent the label past the icon (TMP margin, not a move)
                         header.Label.margin = new Vector4(
-                            RowTextInset + (hasIcon ? 15f : 0f), 0f, 0f, 0f);
+                            RowTextInset + (hasIcon ? MarkSpace : 0f), 0f, 10f, 0f);
                         // x=0: the row IS the grid's span. It used to sit at 2,
                         // which pushed its right edge (and its arrow) 2 units past
                         // the last column and left its label 2 units short of the
@@ -1671,17 +1701,18 @@ namespace IslandUI
             if (max > 0f)
             {
                 _scrollbar.SetValueWithoutNotify(1f - _scroll / max);
-                _scrollbar.size = Mathf.Clamp(VisibleRows() / Mathf.Max(1f, Rows.Count),
+                _scrollbar.size = Mathf.Clamp(VisibleRows() / Mathf.Max(1f, ContentRows),
                     Mathf.Min(1f, 12f / Mathf.Max(1f, _content.rect.height)), 1f);
             }
         }
 
         // ---------- pointer input (polled, same proven path as hover) ----------
 
-        private static int HitTest(Vector2 screenPos, Camera cam, out bool insideGrid, out Vector2 local)
+        private static int HitTest(Vector2 screenPos, Camera cam, out bool insideGrid, out int row)
         {
+            row = -1;
             insideGrid = false;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_content, screenPos, cam, out local))
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_content, screenPos, cam, out Vector2 local))
             {
                 return -1;
             }
@@ -1696,7 +1727,7 @@ namespace IslandUI
             {
                 return -1; // in the search bar strip, not the grid
             }
-            int row = Mathf.FloorToInt((_scroll * CellPitch + gridY) / CellPitch);
+            row = RowAt(_scroll + gridY / CellPitch);
             if (row < 0 || row >= Rows.Count || Rows[row].Header != null)
             {
                 return -1;
@@ -1728,6 +1759,7 @@ namespace IslandUI
                 {
                     _switchTip.Hide();
                 }
+                HideGroupMenu();
                 if (_hoverRecipe != -1)
                 {
                     _hoverRecipe = -1;
@@ -1747,15 +1779,13 @@ namespace IslandUI
             Camera cam = canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
                 ? canvas.rootCanvas.worldCamera
                 : null;
-            // Nothing in the header row answers clicks any more. The tab bar
-            // used to get first refusal here so a click that landed on a tab was
-            // not also a click on the cell beneath it; the title is not clickable,
-            // so the grid reads the pointer directly.
-            // The close chip, then the filter, get FIRST REFUSAL on a click, before
-            // the grid reads it: a press that lands on either must not also pin
-            // the recipe behind it. This is the same order the tab bar had before
-            // it was retired.
+            // The close chip, filter and view switches consume clicks before the grid.
             if (TickClose(mn, cam))
+            {
+                return;
+            }
+            // the group menu under the field, and the token in it, before the field
+            if (TickGroupFilter(cam))
             {
                 return;
             }
@@ -1768,7 +1798,13 @@ namespace IslandUI
             {
                 return;
             }
-            int recipe = HitTest(Input.mousePosition, cam, out bool insideGrid, out Vector2 local);
+            int recipe = HitTest(Input.mousePosition, cam, out bool insideGrid, out int pointedRow);
+            if (_groupMenuUnderPointer)
+            {
+                // the grid under the open menu is not pointed at
+                recipe = -1;
+                insideGrid = false;
+            }
 
             // Wheel over either the list or its scroll gutter.
             bool overScrollbar = _scrollbar != null && _scrollbar.gameObject.activeInHierarchy
@@ -1780,36 +1816,25 @@ namespace IslandUI
                 if (!Mathf.Approximately(wheel, 0f))
                 {
                     ScrollRows((wheel > 0f ? 1f : -1f) * Mathf.Max(0.1f, Settings.ScrollSpeed.Value));
+                    if (insideGrid)
+                        recipe = HitTest(Input.mousePosition, cam, out insideGrid, out pointedRow);
                 }
             }
-            // clicking a header row folds/unfolds its section
-            if (insideGrid && Input.GetMouseButtonDown(0))
+            bool onHeader = insideGrid && pointedRow >= 0 && pointedRow < Rows.Count && Rows[pointedRow].Header != null;
+            HighlightHeader(onHeader ? pointedRow : -1);
+            if (onHeader && Input.GetMouseButtonDown(0))
             {
-                float gridY = -local.y - GridTop;
-                int row = gridY >= 0f ? Mathf.FloorToInt(gridY / CellPitch + _scroll) : -1;
-                if (row >= 0 && row < Rows.Count && Rows[row].Header != null)
-                {
-                    string group = Rows[row].Header;
-                    CollapsedGroups[group] = !IsCollapsed(group);
-                    RefreshAfterFold();
-                }
+                string group = Rows[pointedRow].Header;
+                CollapsedGroups[group] = !IsCollapsed(group);
+                RefreshAfterFold();
             }
-            if (Input.GetMouseButtonDown(0) && _collapseAllGo != null && _collapseAllGo.activeInHierarchy
+            if (_canFold && Input.GetMouseButtonDown(0) && _collapseAllGo != null && _collapseAllGo.activeInHierarchy
                 && RectTransformUtility.RectangleContainsScreenPoint(
                     (RectTransform)_collapseAllGo.transform, Input.mousePosition, cam))
             {
-                bool anyExpanded = false;
-                for (int i = 0; i < Rows.Count; i++)
-                {
-                    if (Rows[i].Header != null && !Rows[i].Collapsed)
-                    {
-                        anyExpanded = true;
-                        break;
-                    }
-                }
                 // GLOBAL state: the default covers sections not yet seen, so
                 // a bench walked into later arrives in the same fold state
-                _defaultCollapsed = anyExpanded;
+                _defaultCollapsed = _anyExpanded;
                 CollapsedGroups.Clear();
                 RefreshAfterFold();
             }

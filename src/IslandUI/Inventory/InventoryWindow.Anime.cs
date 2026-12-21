@@ -560,13 +560,13 @@ namespace IslandUI
             if (who.life != _plaqueLife || who.maxLife != _plaqueMaxLife)
             {
                 _plaqueLife = who.life; _plaqueMaxLife = who.maxLife;
-                _animeEnemyLife.text = Observe.Sees(who, Observe.Life) ? who.life + " / " + who.maxLife : "";
+                _animeEnemyLife.text = Observe.Sees(who, Observe.Life) ? who.life.ToString("0") + " / " + who.maxLife.ToString("0") : "";
                 _animeEnemyHpFill.fillAmount = who.maxLife > 0 ? Mathf.Clamp01((float)(who.life / who.maxLife)) : 0;
             }
             if (who.faint != _plaqueFaint || who.maxFaint != _plaqueMaxFaint)
             {
                 _plaqueFaint = who.faint; _plaqueMaxFaint = who.maxFaint;
-                _animeEnemyFaint.text = Observe.Sees(who, Observe.Faint) ? who.faint + " / " + who.maxFaint : "";
+                _animeEnemyFaint.text = Observe.Sees(who, Observe.Faint) ? who.faint.ToString("0") + " / " + who.maxFaint.ToString("0") : "";
                 _animeEnemyStunFill.fillAmount = who.maxFaint > 0 ? Mathf.Clamp01((float)(who.faint / who.maxFaint)) : 0;
             }
             PaintMoreInCombat(CombatMore());

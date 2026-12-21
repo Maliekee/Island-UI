@@ -881,11 +881,15 @@ namespace IslandUI
                     y = Group(r, y, w, Shared.Loc.Get("settings.page.sheets", "Sheets"));
                     y = ToggleRow(r, y, w, Shared.Loc.Get("settings.sheets.left", "Sheet to the left"), Settings.SheetFloatLeft, null,
                         Shared.Loc.Get("settings.sheets.left.help", "A character's sheet moves to the left side while crafting, the vicinity and the roster are closed, and back when one opens. The tab on the sheet's edge switches this too."));
+                    y = ToggleRow(r, y, w, Shared.Loc.Get("settings.sheets.inventory_left", "Target inventory to the left"), Settings.InventoryFloatLeft, null,
+                        Shared.Loc.Get("settings.sheets.inventory_left.help", "The inventory of a chest, a person or a body you target moves to the left side while crafting, the vicinity and the roster are closed, and back when one opens. With the sheet there too, the sheet stands on top of it. The button beside its close switches this too."));
                     y = Group(r, y, w, Shared.Loc.Get("settings.page.vicinity", "Vicinity"));
                     y = ToggleRow(r, y, w, Shared.Loc.Get("settings.vicinity.compact", "Compact"), Settings.VicinityCompact, null,
-                        Shared.Loc.Get("settings.vicinity.compact.help", "Each holder shows its taken slots in their own order, then one count of how many are free, instead of every slot. The Compact box at the foot of the vicinity window sets this too."));
+                        Shared.Loc.Get("settings.vicinity.compact.help", "Each holder shows its taken slots in their own order, then one count of how many are free, instead of every slot. The button beside the sort order in Vicinity also controls this."));
+                    y = ToggleRow(r, y, w, Shared.Loc.Get("settings.vicinity.group_type", "Group by type"), Settings.VicinityGroupByType, null,
+                        Shared.Loc.Get("settings.vicinity.group_type.help", "Keep bodies together, chests together and so on. The nearest comes first within each group.\nOff  nearest first across the whole list.\nOnly the display order changes."));
                     y = ToggleRow(r, y, w, Shared.Loc.Get("settings.vicinity.hold_order", "Hold the order"), Settings.VicinityHoldOrder, null,
-                        Shared.Loc.Get("settings.vicinity.hold_order.help", "While the pointer is on the list, nothing in it moves under the pointer. Rows keep their places. A row whose thing goes out of reach or is gone stays where it was, frozen and unusable, and new rows join at the bottom. A row that has come nearer than one above it wears an arrow, and the list re-sorts once the pointer leaves.\nOff  always nearest first"));
+                        Shared.Loc.Get("settings.vicinity.hold_order.help", "While the pointer is anywhere in Vicinity, scrolling keeps the rows in order. Unavailable rows freeze and new rows appear at the bottom. An arrow marks a row that belongs higher. The list sorts again when the pointer leaves the window.\nOff  keep sorting while scrolling."));
                     y = Group(r, y, w, Shared.Loc.Get("settings.group.item_card", "Item card"));
                     y = ToggleRow(r, y, w, Shared.Loc.Get("settings.items.guide", "How to get it"), Settings.ItemGuide, null,
                         Shared.Loc.Get("settings.items.guide.help", "The card says how to get the item: where it is found, what drops it, who trades it. Written from what players have collected, so it covers the dungeon, chests and trades too."));

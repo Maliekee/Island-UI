@@ -5,109 +5,38 @@ using UnityEngine.UI;
 
 namespace IslandUI
 {
-    // THE VICINITY WINDOW'S FOOT: the three 'all in', 'all out' and 'stack'
-    // buttons at the bottom, working as they do for a chest but on every chest in
-    // the vicinity - and a closer way to control how vicinity chests behave than
-    // the Island UI menu's configuration window.
-    //
-    // One band, the chest window's act row. On the right the chest's own three,
-    // done across every chest and material storage the window lists; on the left
-    // the families as chips that step Hidden -> Shown -> Stack, the settings
-    // window's glyphs brought to the window they govern (the same settings, so
-    // either place sets both).
-    //
-    // A permanent object, parented into the pooled plate that reserves its height
-    // on each bind, and hidden at the start of every rebind so the plate can go on
-    // to another job without carrying it.
+    // The pinned foot reserves space for the two controls. The underlying
+    // transfers still operate on the live scan, independent of display order.
     internal static partial class InventoryWindow
     {
-        private const float FootChipSize = 15f;
-        private const float FootChipGap = 2.5f;
         private static GameObject _reachFoot;
-        private static ActRow _reachFootRow;
         private static KitTooltip _reachFootTip;
         private static bool _reachFootBound;
-        private static int _footChipHot = -1;
-        private static int _footChipPressed = -1;
-
-        private sealed class FootChip
-        {
-            public ContainerPolicy.Family Family;
-            public string Art;
-            public Image Back;
-            public Image Icon;
-            public Image Mark;
-        }
-
-        private static readonly List<FootChip> FootChips = new List<FootChip>();
-
-        // the verbs' ids: GameObject names and the log; the words shown are ReachVerbLabel
+        private static Image _footRule;
         private static readonly string[] ReachVerbWords = { "All in", "Stack", "All out" };
 
         private static string ReachVerbLabel(int which)
         {
+            bool filtered = SlotFilter.Vicinity.Active;
             switch (which)
             {
-                case 0: return Shared.Loc.Get("reach.all_in", "All in");
+                case 0: return filtered ? Shared.Loc.Get("reach.store_matches", "Store matches")
+                    : Shared.Loc.Get("reach.store", "Store all");
                 case 1: return Shared.Loc.Get("reach.stack", "Stack");
-                default: return Shared.Loc.Get("reach.all_out", "All out");
+                default: return filtered ? Shared.Loc.Get("reach.take_matches", "Take matches")
+                    : Shared.Loc.Get("reach.take", "Take all");
             }
         }
-
-        private static float ReachFootH()
-        {
-            if (IsVicinity(GroupReach))
-            {
-                return VicFootH;
-            }
-            return _reachFootRow != null ? _reachFootRow.Height : ActRow.H;
-        }
-
-        // THE COMPACT OPTION (facelift look 02): a checkbox and its word in the foot's
-        // gap between the chips and the verbs - the view, never the storage
-        private static Image _compactBox;
-        private static TMPro.TextMeshProUGUI _compactWord;
-        private static Image _footRule;
-        private static bool _compactHot;
-        private static bool _compactPressed;
 
         private static void EnsureReachFoot()
         {
-            if (_reachFoot != null)
-            {
-                return;
-            }
-            FootChips.Clear();
+            if (_reachFoot != null) { return; }
             _reachFoot = Owned.New("ReachFoot");
             _reachFoot.transform.SetParent(_root.transform, false);
-            _reachFootRow = ActRow.Create(_reachFoot.transform, "Verbs");
-            _reachFootRow.Compact = true;
-            _reachFootRow.RightCount = 3;
-            for (int i = 0; i < 3; i++)
-            {
-                int which = i;
-                _reachFootRow.Set(ActRow.Sockets - 3 + i, new ActRow.Slot
-                {
-                    Name = "reach" + ReachVerbWords[i],
-                    Label = ReachVerbLabel(i),
-                    Press = () => ReachAct(which),
-                });
-            }
-            AddFootChip(ContainerPolicy.Family.Materials, "tent_spider");
-            AddFootChip(ContainerPolicy.Family.Chests, "chest_01");
-            AddFootChip(ContainerPolicy.Family.Breeding, "planter_01");
-            AddFootChip(ContainerPolicy.Family.Benches, "bench_wood");
-            // your people's rows are portraits, so their chip is a portrait too;
-            // the bodies and loose items share the ground's mark with the pile rows
-            AddFootChip(ContainerPolicy.Family.Bags, "kit_vic_people");
-            AddFootChip(ContainerPolicy.Family.Bodies, "kit_vic_ground");
             _footRule = Theme.KitImage(_reachFoot.transform, "Rule", "kit_cross", 0, Facelift.VicFootRule);
             _footRule.sprite = null;
             _footRule.type = Image.Type.Simple;
-            _compactBox = Facelift.Make(_reachFoot.transform, "Compact", "vicinity-checkbox-off-idle");
-            _compactBox.raycastTarget = true;
-            _compactWord = Facelift.Text(_reachFoot.transform, "CompactWord", false, ActRow.VicWordPx, Facelift.VicCaption,
-                TMPro.TextAlignmentOptions.MidlineLeft);
+            BuildVicControls();
             _reachFoot.SetActive(false);
         }
 
@@ -121,7 +50,9 @@ namespace IslandUI
                 case ContainerPolicy.Family.Breeding: return Shared.Loc.Get("reach.chip.breeding", "Cages, traps, planters");
                 case ContainerPolicy.Family.Benches: return Shared.Loc.Get("reach.chip.benches", "Workbench strips");
                 case ContainerPolicy.Family.Bags: return Shared.Loc.Get("reach.chip.bags", "Your people's bags");
-                default: return Shared.Loc.Get("reach.chip.bodies", "On the ground");
+                case ContainerPolicy.Family.Bodies: return Shared.Loc.Get("reach.section.bodies", "Bodies");
+                case ContainerPolicy.Family.Harvest: return Shared.Loc.Get("reach.section.harvest", "Harvest");
+                default: return Shared.Loc.Get("reach.section.ground", "Ground");
             }
         }
 
@@ -131,30 +62,13 @@ namespace IslandUI
             {
                 case ContainerPolicy.Family.Materials: return Shared.Loc.Get("reach.chip.materials.help", "The storages a workbench counts as its own stock.");
                 case ContainerPolicy.Family.Chests: return Shared.Loc.Get("reach.chip.chests.help", "Wooden and iron chests, boxes, the mine's output.");
-                case ContainerPolicy.Family.Breeding: return Shared.Loc.Get("reach.chip.breeding.help", "Cages, traps, planters, hives, poultry boxes, mushroom logs, herb boxes.");
+                case ContainerPolicy.Family.Breeding: return Shared.Loc.Get("reach.chip.breeding.help", "Cages, traps and planters outside the Harvest group.");
                 case ContainerPolicy.Family.Benches: return Shared.Loc.Get("reach.chip.benches.help", "Each workbench's own ten-slot strip.");
                 case ContainerPolicy.Family.Bags: return Shared.Loc.Get("reach.chip.bags.help", "The bags of the people you employ, within reach.");
-                default: return Shared.Loc.Get("reach.chip.bodies.help", "Loose items lying on the ground, and the pockets of the downed and the dead, within reach.");
+                case ContainerPolicy.Family.Bodies: return Shared.Loc.Get("reach.chip.bodies.help", "Pockets of the downed and the dead.");
+                case ContainerPolicy.Family.Harvest: return Shared.Loc.Get("reach.chip.harvest.help", "Hives, coops, fish traps, herb and mushroom farms.");
+                default: return Shared.Loc.Get("reach.chip.ground.help", "Loose items lying on the ground.");
             }
-        }
-
-        private static void AddFootChip(ContainerPolicy.Family family, string art)
-        {
-            var chip = new FootChip { Family = family, Art = art };
-            chip.Back = Theme.KitImage(_reachFoot.transform, "Chip_" + family, "kit_chip_walnut", 0, Color.white);
-            chip.Back.raycastTarget = true;
-            var iconGo = Owned.New("Icon");
-            iconGo.transform.SetParent(chip.Back.transform, false);
-            chip.Icon = iconGo.AddComponent<Image>();
-            chip.Icon.preserveAspect = true;
-            chip.Icon.raycastTarget = false;
-            var markGo = Owned.New("Mark");
-            markGo.transform.SetParent(chip.Back.transform, false);
-            chip.Mark = markGo.AddComponent<Image>();
-            chip.Mark.preserveAspect = true;
-            chip.Mark.raycastTarget = false;
-            chip.Mark.enabled = false;
-            FootChips.Add(chip);
         }
 
         // At the start of every rebind: the plate it sat in may be handed to
@@ -162,6 +76,7 @@ namespace IslandUI
         private static void HideReachFoot()
         {
             _reachFootBound = false;
+            if (_vicHead != null) { _vicHead.gameObject.SetActive(false); }
             if (_reachFoot != null && _reachFoot.activeSelf)
             {
                 _reachFoot.SetActive(false);
@@ -211,11 +126,6 @@ namespace IslandUI
             plate.Back.enabled = false;
             plate.Edge.enabled = false;
 
-            // the chips' run, kept clear of the verbs
-            bool vic = IsVicinity(GroupReach);
-            float chipsW = FootChips.Count * (FootChipSize + FootChipGap) + ActRow.GroupGap;
-            _reachFootRow.LeftReserve = chipsW;
-            _reachFootRow.Vicinity = vic;
             var rect = (RectTransform)_reachFoot.transform;
             if (rect.parent != plate.Window.Content)
             {
@@ -225,66 +135,9 @@ namespace IslandUI
             rect.anchorMax = Vector2.one;
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
-            _reachFootRow.Show(true);
-            // on the leather: the rule over the foot, and its controls 23 px under it
-            // on the 39 px buttons' line (.vicinity-footer)
-            float rowY = vic ? 23f * VicPx : 0f;
-            _reachFootRow.Layout(vic ? VicFootX : 0f, rowY, width);
-            float h = vic ? VicFootH : _reachFootRow.Height;
-            SetShown(_footRule, vic);
-            SetShown(_compactBox, vic);
-            SetShown(_compactWord, vic);
-            if (vic)
-            {
-                Theme.Place(_footRule, -10f * VicPx, 0f, 760f * VicPx, VicPx);
-                // .compact-option: the 17 px box, 8 px, the word - centred in the
-                // gap between the chips and the verbs rather than at the design's
-                // x = 380, which the verbs reach since their words grew to the
-                // roster's size
-                string word = Shared.Loc.Get("reach.compact", "Compact");
-                if (_compactWord.text != word)
-                {
-                    _compactWord.text = word;
-                }
-                float wordW = _compactWord.GetPreferredValues(word).x;
-                float optionW = 25f * VicPx + wordW;
-                float chipsEnd = VicFootX + FootChips.Count * (VicChipW + VicChipGap) - VicChipGap;
-                float cx = Mathf.Max(chipsEnd + 8f * VicPx,
-                    chipsEnd + (_reachFootRow.VicLeft - chipsEnd - optionW) * 0.5f);
-                Theme.Place(_compactBox, cx, rowY + (VicButtonH - 17f * VicPx) * 0.5f, 17f * VicPx, 17f * VicPx);
-                Theme.Place(_compactWord, cx + 25f * VicPx, rowY, wordW + 2f * VicPx, VicButtonH);
-            }
-            for (int i = 0; i < FootChips.Count; i++)
-            {
-                FootChip chip = FootChips[i];
-                if (vic)
-                {
-                    // .kind-filters: 40 px buttons, 7 apart, their symbol 29 px
-                    Theme.Place(chip.Back, VicFootX + i * (VicChipW + VicChipGap), rowY, VicChipW, VicButtonH);
-                    Theme.Place(chip.Icon, (VicChipW - VicChipIcon) * 0.5f, (VicButtonH - VicChipIcon) * 0.5f,
-                        VicChipIcon, VicChipIcon);
-                    float vm = 14f * VicPx;
-                    Theme.Place(chip.Mark, VicChipW - vm - 2f * VicPx, VicButtonH - vm - 2f * VicPx, vm, vm);
-                }
-                else
-                {
-                    Theme.Place(chip.Back, ActRow.PadX + i * (FootChipSize + FootChipGap),
-                        (ActRow.H - FootChipSize) * 0.5f, FootChipSize, FootChipSize);
-                    float ih = FootChipSize - 3f;
-                    Theme.Place(chip.Icon, 1.5f, 1.5f, ih, ih);
-                    const float mk = 6.5f;
-                    Theme.Place(chip.Mark, FootChipSize - mk + 1.5f, FootChipSize - mk + 1.5f, mk, mk);
-                }
-                if (chip.Icon.sprite == null)
-                {
-                    chip.Icon.sprite = FootChipArt(chip);
-                    chip.Icon.enabled = chip.Icon.sprite != null;
-                }
-                if (chip.Mark.sprite == null)
-                {
-                    chip.Mark.sprite = Theme.FindSprite("ui_carry_button");
-                }
-            }
+            float h = VicFootH;
+            Theme.Place(_footRule, -10f * VicPx, 0f, 760f * VicPx, VicPx);
+            LayoutVicFoot(width);
             plate.Height = h;
             plate.Window.Rect.sizeDelta = new Vector2(width, h);
             Theme.Place(plate.Window.Content, 0f, 0f, width, h);
@@ -300,7 +153,6 @@ namespace IslandUI
                 _reachFoot.SetActive(true);
             }
             _reachFootBound = true;
-            PaintReachFoot();
         }
 
         private static Sprite FootChipArt(FootChip chip)
@@ -318,148 +170,6 @@ namespace IslandUI
             return d != null && d.itemSprite != null ? d.itemSprite : Theme.FindSprite(chip.Art);
         }
 
-        private static void PaintReachFoot()
-        {
-            if (!_reachFootBound)
-            {
-                return;
-            }
-            bool held = Input.GetMouseButton(0);
-            bool vic = IsVicinity(GroupReach);
-            for (int i = 0; i < FootChips.Count; i++)
-            {
-                FootChip chip = FootChips[i];
-                ContainerPolicy.FamilyMode mode = ContainerPolicy.Mode(chip.Family);
-                bool hot = i == _footChipHot;
-                bool down = hot && _footChipPressed == i && held;
-                float a;
-                if (vic)
-                {
-                    // A TOGGLE READS ON OR OFF AT A GLANCE (user): only the
-                    // symbol's fade told them apart. A shown family is the lit
-                    // button in its gold rim (the focus piece); a hidden one sits
-                    // sunk in the leather (the pressed piece), its symbol at .45,
-                    // and lifts to the hover piece under the pointer.
-                    bool on = mode != ContainerPolicy.FamilyMode.Hidden;
-                    Facelift.State state = on ? Facelift.State.Focus
-                        : hot && !down ? Facelift.State.Hover : Facelift.State.Pressed;
-                    if (down && on)
-                    {
-                        state = Facelift.State.Pressed;
-                    }
-                    Facelift.Skin(chip.Back, Facelift.Id("vicinity-button", state));
-                    chip.Back.color = Color.white;
-                    a = mode == ContainerPolicy.FamilyMode.Hidden ? (hot ? 0.6f : 0.45f) : 1f;
-                    chip.Icon.color = new Color(1f, 1f, 1f, a);
-                    bool stacking = mode == ContainerPolicy.FamilyMode.Stack && ContainerPolicy.SweepBound
-                        && chip.Mark.sprite != null;
-                    if (chip.Mark.enabled != stacking)
-                    {
-                        chip.Mark.enabled = stacking;
-                    }
-                    continue;
-                }
-                Theme.KitSkin(chip.Back, "kit_shed_block", 14);
-                chip.Back.preserveAspect = false;
-                float k = down ? 0.8f : 1f;
-                chip.Back.color = new Color(k, k, k, 1f);
-                // ghosted reads as absent, which is what Hidden is (the settings
-                // window's own rule); under the pointer it lifts a little
-                a = mode == ContainerPolicy.FamilyMode.Hidden ? (hot ? 0.5f : 0.3f) : 1f;
-                chip.Icon.color = new Color(1f, 1f, 1f, a);
-                // the sweep's mark, only while there is a sweep to fill it
-                bool stacks = mode == ContainerPolicy.FamilyMode.Stack && ContainerPolicy.SweepBound
-                    && chip.Mark.sprite != null;
-                if (chip.Mark.enabled != stacks)
-                {
-                    chip.Mark.enabled = stacks;
-                }
-            }
-            if (vic && _compactBox != null)
-            {
-                bool on = Settings.VicinityCompact.Value;
-                Facelift.Skin(_compactBox, on
-                    ? (_compactHot ? "vicinity-checkbox-on-focus" : "vicinity-checkbox-on-idle")
-                    : (_compactHot ? "vicinity-checkbox-off-focus" : "vicinity-checkbox-off-idle"));
-                _compactWord.color = _compactHot ? Facelift.VicInk : Facelift.VicCaption;
-            }
-            _reachFootRow.Shed = !vic;
-            _reachFootRow.Paint();
-        }
-
-        // Every frame the vicinity is up. True while the pointer is on the foot, so
-        // the press goes nowhere else; mid-drag the foot stands aside, since a
-        // release there means "keep it in hand", not a press.
-        private static bool TickReachFoot(Camera cam)
-        {
-            if (!_reachFootBound || _reachFoot == null || !_reachFoot.activeInHierarchy || _dragging)
-            {
-                if (_reachFootTip != null && _reachFootTip.Visible)
-                {
-                    _reachFootTip.Hide();
-                }
-                PaintVicIdentityHover();
-                TickVicOrder();
-                return false;
-            }
-            // a holder's picture first: it sits in the list, clear of the foot
-            bool onIdentity = TickVicIdentity(cam, out string identityTip);
-            PaintVicIdentityHover();
-            TickVicOrder();
-            int hot = -1;
-            for (int i = 0; i < FootChips.Count; i++)
-            {
-                if (RectTransformUtility.RectangleContainsScreenPoint(
-                        FootChips[i].Back.rectTransform, Input.mousePosition, cam))
-                {
-                    hot = i;
-                    break;
-                }
-            }
-            _footChipHot = hot;
-            // the Compact box and its word are one target
-            bool compactHot = _compactBox != null && _compactBox.gameObject.activeInHierarchy
-                && (RectTransformUtility.RectangleContainsScreenPoint(_compactBox.rectTransform, Input.mousePosition, cam)
-                    || RectTransformUtility.RectangleContainsScreenPoint(_compactWord.rectTransform, Input.mousePosition, cam));
-            _compactHot = compactHot;
-            if (Input.GetMouseButtonDown(0))
-            {
-                _compactPressed = compactHot;
-            }
-            if (Input.GetMouseButtonUp(0))
-            {
-                if (_compactPressed && compactHot)
-                {
-                    ToggleCompact();
-                }
-                _compactPressed = false;
-            }
-            bool onRow = _reachFootRow.ReadInput();
-            if (Input.GetMouseButtonDown(0))
-            {
-                _footChipPressed = hot;
-            }
-            if (Input.GetMouseButtonUp(0))
-            {
-                if (_footChipPressed >= 0 && _footChipPressed == hot)
-                {
-                    ContainerPolicy.Cycle(FootChips[hot].Family);
-                    OnConfigChanged();
-                }
-                _footChipPressed = -1;
-            }
-            PaintReachFoot();
-            if (_reachFootTip == null)
-            {
-                _reachFootTip = KitTooltip.Create((RectTransform)_root.transform);
-            }
-            string tip = identityTip != null ? identityTip
-                : hot >= 0 ? FootChipHelp(FootChips[hot])
-                : _reachFootRow.Hot >= 0 ? ReachVerbHelp(_reachFootRow.Hot - (ActRow.Sockets - 3)) : null;
-            _reachFootTip.Tick(tip, cam);
-            return hot >= 0 || onRow || compactHot || onIdentity;
-        }
-
         // The view flips; the containers do not. The scroll stays pinned to the
         // holder it was on (_reachAnchor), which the next layout restores.
         private static void ToggleCompact()
@@ -470,7 +180,7 @@ namespace IslandUI
             Refresh();
         }
 
-        // For the harness: the Compact box, as a click would press it
+        // For the harness: the compact toggle, as a click would press it
         internal static bool ReachCompact(bool on)
         {
             if (!_reachFootBound)
@@ -488,7 +198,8 @@ namespace IslandUI
         {
             bool bulk = chip.Family == ContainerPolicy.Family.Materials || chip.Family == ContainerPolicy.Family.Chests;
             string reach = bulk ? Shared.Loc.Get("reach.chip.bulk", "{0} · {1} · {2} reach it.", ReachVerbLabel(0), ReachVerbLabel(1), ReachVerbLabel(2))
-                : chip.Family == ContainerPolicy.Family.Breeding ? Shared.Loc.Get("reach.chip.harvest", "{0} takes the harvest; the rest by hand.", ReachVerbLabel(2))
+                : chip.Family == ContainerPolicy.Family.Harvest ? Shared.Loc.Get("reach.chip.harvest", "{0} takes the harvest; the rest by hand.", ReachVerbLabel(2))
+                : chip.Family == ContainerPolicy.Family.Ground || chip.Family == ContainerPolicy.Family.Bodies ? ReachVerbLabel(2)
                 : Shared.Loc.Get("reach.chip.by_hand", "Listed; move things by hand.");
             string label = FootChipLabel(chip.Family);
             string about = FootChipAbout(chip.Family);

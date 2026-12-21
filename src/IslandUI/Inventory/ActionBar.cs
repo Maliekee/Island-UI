@@ -55,6 +55,8 @@ namespace IslandUI
             public EquipBrackets Worn;
             public Image Back;
             public bool Outlined;
+            // the heavy-item mark, as the bags draw it (InventoryWindow.PaintHeavy)
+            public Image Heavy;
         }
 
         // Bound item keys, by bar index. Kept inside the save (SaveBlock).
@@ -288,6 +290,12 @@ namespace IslandUI
             cell.Key.text = KeyLabel(index);
             Theme.Place(cell.Key, 2f, 1f, CellBox - 2f, 10f);
 
+            // A HEAVY ITEM BOUND HERE wears the bags' weight on the top edge,
+            // between the key and the right corner (design A, Island UI 0.9.11):
+            // a captive or a deer on the bar is still one that counts toward the
+            // carry limit. The binding itself carries nothing.
+            cell.Heavy = Theme.HeavyMark(cell.Go.transform, CellBox);
+
             // in your hand: the gold corners the tool belt uses too, standing just
             // outside the frame so they never cover the icon or its numbers
             float o = CellBox * 0.06f;
@@ -333,6 +341,48 @@ namespace IslandUI
             rect.anchoredPosition = new Vector2(0f, Lift);
         }
 
+        private static void ShowHeavy(Cell cell, bool on, float alpha)
+        {
+            if (cell.Heavy == null)
+            {
+                return;
+            }
+            if (on)
+            {
+                Sprite weight = Theme.HeavyWeight(_mn);
+                on = weight != null;
+                if (on && cell.Heavy.sprite != weight)
+                {
+                    cell.Heavy.sprite = weight;
+                }
+                if (on && !Mathf.Approximately(cell.Heavy.color.a, alpha))
+                {
+                    cell.Heavy.color = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+            if (cell.Heavy.gameObject.activeSelf != on)
+            {
+                cell.Heavy.gameObject.SetActive(on);
+            }
+        }
+
+        // For the harness, read-only: the bar's heavy marks, "key:on|off" per
+        // bound cell
+        internal static string HeavyMarksProbe()
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < Cells.Count && i < Bound.Count; i++)
+            {
+                if (string.IsNullOrEmpty(Bound[i]))
+                {
+                    continue;
+                }
+                bool shown = Cells[i].Heavy != null && Cells[i].Heavy.gameObject.activeSelf;
+                sb.Append(Bound[i]).Append(':').Append(shown ? "on" : "off").Append(' ');
+            }
+            return sb.Length == 0 ? "no bindings" : sb.ToString().TrimEnd();
+        }
+
         private static string KeyLabel(int index)
         {
             return index == 9 ? "0" : (index + 1).ToString();
@@ -356,6 +406,7 @@ namespace IslandUI
                     cell.Box.color = new Color(1f, 1f, 1f, InventoryWindow.EmptySlotAlpha);
                     cell.Back.enabled = false;
                     cell.Worn.Shown = false;
+                    ShowHeavy(cell, false, 1f);
                     continue;
                 }
 
@@ -374,6 +425,8 @@ namespace IslandUI
                     cell.Icon.sprite = ghost ?? data.itemSprite;
                     cell.Icon.color = none ? new Color(1f, 1f, 1f, 0.4f) : Color.white;
                 }
+                // ...and the weight ghosts with it
+                ShowHeavy(cell, cell.Icon.enabled && ContainerPolicy.Heavy(_mn, key), none ? 0.4f : 1f);
 
                 // A weapon shows the DURABILITY OF THE ONE IT WILL USE, not how
                 // many you own - vanilla's own rule for a weapon slot

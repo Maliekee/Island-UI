@@ -29,6 +29,7 @@ namespace IslandUI.UI
     internal sealed class FilterField
     {
         private readonly List<string> _terms = new List<string>();
+        private readonly List<string> _pinned = new List<string>();
         private readonly Dictionary<string, bool> _matchMemo = new Dictionary<string, bool>();
         private TMP_InputField _field;
         private Image _well;
@@ -41,6 +42,8 @@ namespace IslandUI.UI
         private TMP_FontAsset _plainFont, _plainHintFont, _plainCountFont;
         private Vector3 _laidOut = new Vector3(-1f, -1f, -1f); // well width, height, count width last laid out
         private string _query = "";
+        private float _inset;       // room the window keeps at the well's left (a token)
+        private float _countAllowance = 30f;   // the window's cap on the count's reserve
         private const float ClearW = 5f;
 
         public bool IsFocused => _field != null && _field.isFocused;
@@ -77,7 +80,10 @@ namespace IslandUI.UI
             }
             ItemData item = mn.itemMN.FindItem(itemKey);
             bool hit = item != null && MatchesItem(mn, item);
-            _matchMemo[itemKey] = hit;
+            if (_heldTerms == null)
+            {
+                _matchMemo[itemKey] = hit;
+            }
             return hit;
         }
 
@@ -126,16 +132,113 @@ namespace IslandUI.UI
 
         private void RebuildTerms()
         {
-            _terms.Clear();
-            string q = _query.Trim().ToLowerInvariant();
-            if (q.Length > 0)
-            {
-                string[] parts = q.Split(FilterInput.SplitChars,
-                    System.StringSplitOptions.RemoveEmptyEntries);
-                _terms.AddRange(parts);
-            }
+            FillTerms(_terms, 0);
             _matchMemo.Clear();
             Version++;
+        }
+
+        // The pinned terms, then the typed words less the last `dropped` of them.
+        private void FillTerms(List<string> into, int dropped)
+        {
+            into.Clear();
+            // Pinning a multi-word query changes its presentation only. Keep
+            // the same AND terms the picker counted before the pin.
+            foreach (string pin in _pinned)
+            {
+                into.AddRange(pin.Split(FilterInput.SplitChars, System.StringSplitOptions.RemoveEmptyEntries));
+            }
+            string[] words = QueryWords(_query);
+            for (int i = 0; i < words.Length - dropped; i++)
+            {
+                into.Add(words[i]);
+            }
+        }
+
+        // the typed words, lowercased, in order
+        internal static string[] QueryWords(string query)
+        {
+            return (query ?? "").Trim().ToLowerInvariant()
+                .Split(FilterInput.SplitChars, System.StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        // A FORECAST: the match as it would stand with the query's last `words`
+        // words gone, which is what a suggestion picked from a window's drop-down
+        // leaves (DropLastWords). MatchesItem and MatchesText answer for those
+        // terms until EndPreview; nothing is memoised meanwhile.
+        private List<string> _heldTerms;
+
+        public void PreviewWithoutLastWords(int words)
+        {
+            if (_heldTerms != null)
+            {
+                EndPreview();
+            }
+            _heldTerms = new List<string>(_terms);
+            FillTerms(_terms, words);
+        }
+
+        public void EndPreview()
+        {
+            if (_heldTerms == null)
+            {
+                return;
+            }
+            _terms.Clear();
+            _terms.AddRange(_heldTerms);
+            _heldTerms = null;
+        }
+
+        // A SUGGESTION TAKES THE WORDS IT COMPLETED. When a window turns typed
+        // words into a token (a picked group or bench), those words leave the
+        // field; the words before them stay, and the caret goes to the end.
+        public void DropLastWords(int words)
+        {
+            if (words <= 0)
+            {
+                return;
+            }
+            string[] parts = (_query ?? "").Trim()
+                .Split(FilterInput.SplitChars, System.StringSplitOptions.RemoveEmptyEntries);
+            int keep = Mathf.Max(0, parts.Length - words);
+            string kept = keep == 0 ? "" : string.Join(" ", parts, 0, keep) + " ";
+            if (_field != null && _field.text != kept)
+            {
+                _field.text = kept;
+                _field.caretPosition = kept.Length;
+            }
+            if (_query != kept)
+            {
+                OnChanged(kept);
+            }
+        }
+
+        // A PINNED TERM: typed words a window turned into a token (the crafting
+        // filter's term token). It filters exactly as the words did — the same
+        // AND over the same surfaces — but no longer occupies the field, so what
+        // is typed next narrows within it. The window draws the token; this only
+        // keeps the words in the match.
+        public int PinnedCount => _pinned.Count;
+
+        public string Pinned(int i) => _pinned[i];
+
+        public void Pin(string words)
+        {
+            string w = (words ?? "").Trim().ToLowerInvariant();
+            if (w.Length == 0)
+            {
+                return;
+            }
+            _pinned.Add(w);
+            RebuildTerms();
+        }
+
+        public void Unpin(int i)
+        {
+            if (i >= 0 && i < _pinned.Count)
+            {
+                _pinned.RemoveAt(i);
+                RebuildTerms();
+            }
         }
 
         // Dropped when the language flips: every cached string was localized.
@@ -275,8 +378,8 @@ namespace IslandUI.UI
             _count = Theme.MakeText(wellGo.transform, "Count", Theme.FontCaption,
                 Theme.KitPlaceholder, TextAlignmentOptions.MidlineRight);
             Theme.FlattenType(_count);
-            // the x that clears the query, at the field's right end, only while
-            // there is a query to clear (the old docked search had one, and it is
+            // the x that clears the filter, at the field's right end, only while
+            // there is anything to clear (the old docked search had one, and it is
             // the one thing the field owes the mouse)
             _clear = Theme.KitImage(wellGo.transform, "Clear", "kit_cross", 0, Theme.KitPlaceholder);
             _clear.raycastTarget = false;
@@ -523,10 +626,7 @@ namespace IslandUI.UI
         {
             _query = value ?? "";
             RebuildTerms();
-            if (_clear != null && _clear.enabled != Active)
-            {
-                _clear.enabled = Active;
-            }
+            RefreshClear();
         }
 
         // Stretch the field inside the well and park the count at its right end.
@@ -578,12 +678,9 @@ namespace IslandUI.UI
             // the start with the end cut off. The
             // field's own rect and the count are geometry and may be restated;
             // the text and placeholder are only touched when the well changed.
-            var fr = (RectTransform)_field.transform;
-            fr.anchorMin = Vector2.zero;
-            fr.anchorMax = Vector2.one;
-            fr.offsetMin = new Vector2(pad, 0f);
-            fr.offsetMax = new Vector2(-(pad + countWidth + ClearW + 2f), 0f);
-            var key = new Vector3(((RectTransform)_well.transform).rect.width, h, countWidth);
+            _countAllowance = countWidth;
+            PlaceFieldRect();
+            var key = new Vector3(((RectTransform)_well.transform).rect.width, h, 0f);
             if (key != _laidOut)
             {
                 _laidOut = key;
@@ -603,18 +700,58 @@ namespace IslandUI.UI
                     Stretch(ph.rectTransform);
                 }
             }
-            var cr = (RectTransform)_count.transform;
-            cr.anchorMin = new Vector2(1f, 0.5f);
-            cr.anchorMax = new Vector2(1f, 0.5f);
-            cr.pivot = new Vector2(1f, 0.5f);
-            cr.anchoredPosition = new Vector2(-(pad + ClearW + 2f), 0f);
-            cr.sizeDelta = new Vector2(Mathf.Max(10f, countWidth), 12f);
             var xr = _clear.rectTransform;
             xr.anchorMin = new Vector2(1f, 0.5f);
             xr.anchorMax = new Vector2(1f, 0.5f);
             xr.pivot = new Vector2(1f, 0.5f);
             xr.anchoredPosition = new Vector2(-pad, 0f);
             xr.sizeDelta = new Vector2(ClearW, ClearW);
+        }
+
+        // The field between the inset and the count, restated whenever either
+        // changes. The count's reserve is what the count NEEDS, not the window's
+        // allowance: an empty count reserves nothing, a short one little. A token
+        // at the left already eats the field (SetInset), and the old fixed
+        // 30-unit reserve on top of it left a few units to type in. The text and
+        // viewport are NOT touched here: they are anchored full-stretch to the
+        // field and follow it, and re-stretching them is what resets TMP's
+        // scroll state mid-typing (the note in Layout).
+        private void PlaceFieldRect()
+        {
+            if (_field == null)
+            {
+                return;
+            }
+            const float pad = 4f;
+            float cw = _count != null && !string.IsNullOrEmpty(_count.text)
+                ? Mathf.Min(_countAllowance, _count.GetPreferredValues(_count.text).x + 1f)
+                : 0f;
+            var fr = (RectTransform)_field.transform;
+            fr.anchorMin = Vector2.zero;
+            fr.anchorMax = Vector2.one;
+            fr.offsetMin = new Vector2(pad + _inset, 0f);
+            fr.offsetMax = new Vector2(-(pad + cw + ClearW + 2f), 0f);
+            if (_count != null)
+            {
+                var cr = (RectTransform)_count.transform;
+                cr.anchorMin = new Vector2(1f, 0.5f);
+                cr.anchorMax = new Vector2(1f, 0.5f);
+                cr.pivot = new Vector2(1f, 0.5f);
+                cr.anchoredPosition = new Vector2(-(pad + ClearW + 2f), 0f);
+                cr.sizeDelta = new Vector2(Mathf.Max(10f, cw), 12f);
+            }
+        }
+
+        // Room at the well's left the window keeps for something of its own (the
+        // crafting window's group token); the typing starts after it.
+        public void SetInset(float left)
+        {
+            if (_field == null || Mathf.Approximately(_inset, left))
+            {
+                return;
+            }
+            _inset = left;
+            PlaceFieldRect();
         }
 
         private static void Stretch(RectTransform rect)
@@ -637,6 +774,7 @@ namespace IslandUI.UI
             if (_count != null && _count.text != text)
             {
                 _count.text = text ?? "";
+                PlaceFieldRect();   // the reserve follows the count's actual width
             }
         }
 
@@ -646,6 +784,12 @@ namespace IslandUI.UI
             if (_field != null)
             {
                 _field.text = "";
+            }
+            // a field cleared while its window is shut has the words gone
+            // whether or not the input sent its change
+            if (_query.Length > 0)
+            {
+                OnChanged("");
             }
         }
 
@@ -699,10 +843,7 @@ namespace IslandUI.UI
             if (_clear != null && _clear.enabled && Go.activeInHierarchy
                 && RectTransformUtility.RectangleContainsScreenPoint(_clear.rectTransform, screenPos, cam))
             {
-                // and lets go of the keyboard: a cleared field is a finished
-                // search, not the start of another
-                Clear();
-                Blur();
+                PressClear();
                 return true;
             }
             if (HitTest(screenPos, cam))
@@ -716,6 +857,54 @@ namespace IslandUI.UI
             }
             return false;
         }
+
+        // What a click on the x does, and the harness's door to it. ONE PRESS BACK
+        // TO AN UNFILTERED LIST: the typed words, the pinned terms and whatever the
+        // window stands in the field of its own all go. A token's own cross drops
+        // just that token; the x at the end is the way out of the whole filter.
+        internal void PressClear()
+        {
+            Clear();
+            if (_pinned.Count > 0)
+            {
+                _pinned.Clear();
+                RebuildTerms();
+            }
+            ClearExtras?.Invoke();
+            RefreshClear();
+            // and lets go of the keyboard: a cleared field is a finished
+            // search, not the start of another
+            Blur();
+        }
+
+        // MORE IN THE FIELD THAN ITS WORDS. A window may stand things of its own
+        // in the well (the crafting window's group and bench tokens) that this
+        // class does not know and must not: it serves every window. The window
+        // says whether any stand and how to drop them, and the x answers for them
+        // as for the words. Unset, the x is the words' and the pins' alone.
+        internal System.Func<bool> HasExtras;
+        internal System.Action ClearExtras;
+
+        // anything for the x to clear: words, pins, or the window's own tokens
+        internal bool CanClear => Active || (HasExtras != null && HasExtras());
+
+        // The x follows CanClear every frame (FilterInput.Tick) rather than only
+        // on a typed change: a token comes and goes without the text changing.
+        internal void RefreshClear()
+        {
+            if (_clear == null)
+            {
+                return;
+            }
+            bool on = CanClear;
+            if (_clear.enabled != on)
+            {
+                _clear.enabled = on;
+            }
+        }
+
+        // the x is up (the harness reads it)
+        internal bool ClearShown => _clear != null && _clear.enabled;
 
         public void Focus()
         {
@@ -930,6 +1119,7 @@ namespace IslandUI.UI
             for (int i = 0; i < Fields.Count; i++)
             {
                 Fields[i].PaintWorn();
+                Fields[i].RefreshClear();
             }
             // ESCAPE LEAVES THE FIELD, and never reaches the window under it. One
             // rule, one place, however many fields — D28a's second cost, paid once.
@@ -967,6 +1157,32 @@ namespace IslandUI.UI
             }
         }
 
+        // THE FLAG GOES BACK WITH US. Torn down (a hot swap, or free mode) while a
+        // field held the keys, or in the grace frames after, nameInput stayed
+        // enabled: the next generation's Tick starts from "not suppressing" and
+        // never writes it, so the game and our hotkeys (C for crafting) read
+        // "typing" until a field was focused and left again. Only what we set is
+        // put back: the game's own rename sets the same flag.
+        internal static void Release(ManagersScript mn)
+        {
+            if (_suppressing && mn != null && mn.uiMN != null && mn.uiMN.nameInput != null)
+            {
+                mn.uiMN.nameInput.enabled = false;
+            }
+            _suppressing = false;
+            _suppressGrace = 0;
+        }
+
+        // For the harness, read-only: whether the game's typing flag is up, and
+        // whether anything of ours is typing to account for it.
+        internal static string KeysProbe()
+        {
+            ManagersScript mn = Object.FindObjectOfType<ManagersScript>();
+            bool flag = mn != null && mn.uiMN != null && mn.uiMN.nameInput != null && mn.uiMN.nameInput.enabled;
+            return "nameInput=" + flag + " focused=" + AnyFocused + " console=" + DevConsole.Swallowing
+                + " suppressing=" + _suppressing + " grace=" + _suppressGrace;
+        }
+
         // ---------- keeping typing out of the game ----------
 
         // movement/interactions ask PlayerMove.NowInput; count our fields as typing
@@ -988,7 +1204,7 @@ namespace IslandUI.UI
         [HarmonyPrefix]
         private static bool GetKey_Suppress(KeyCode key, ref bool __result)
         {
-            if (_bypass || !(Captured || TalkBubble.Swallows(key) || ManageFan.Swallows(key)))
+            if (_bypass || !(Captured || TalkBubble.Swallows(key) || ManageFan.Swallows(key) || InventoryWindow.VicMenuSwallows(key)))
             {
                 return true;
             }
@@ -1000,7 +1216,7 @@ namespace IslandUI.UI
         [HarmonyPrefix]
         private static bool GetKeyDown_Suppress(KeyCode key, ref bool __result)
         {
-            if (_bypass || !(Captured || TalkBubble.Swallows(key) || ManageFan.Swallows(key)))
+            if (_bypass || !(Captured || TalkBubble.Swallows(key) || ManageFan.Swallows(key) || InventoryWindow.VicMenuSwallows(key)))
             {
                 return true;
             }
@@ -1012,7 +1228,7 @@ namespace IslandUI.UI
         [HarmonyPrefix]
         private static bool GetKeyUp_Suppress(KeyCode key, ref bool __result)
         {
-            if (_bypass || !(Captured || TalkBubble.Swallows(key) || ManageFan.Swallows(key)))
+            if (_bypass || !(Captured || TalkBubble.Swallows(key) || ManageFan.Swallows(key) || InventoryWindow.VicMenuSwallows(key)))
             {
                 return true;
             }

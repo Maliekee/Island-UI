@@ -31,7 +31,8 @@ namespace IslandUI
         //
         // Chests, material storage and people's bags only (ContainerPolicy's
         // Materials, Chests and Bags), and a planter: seeds in, whatever it holds out,
-        // as vanilla's shift-click does both. A cage, a hive or a bench strip keeps
+        // as vanilla's shift-click does both. A bench strip takes and gives only
+        // while its own window is up (CtrlMovesMachine). A cage or a hive keeps
         // its own rules, and a
         // loadout is worn, not stored, so Ctrl does nothing there. A target up with
         // no bag on screen (a person on their Profile) takes nothing and drops
@@ -88,9 +89,12 @@ namespace IslandUI
         // open one has the game's checks watching.
         private static bool CtrlMovesMachine(Plate plate)
         {
-            // the recycling machine too: a bag, filled by hand while it is open
+            // the recycling machine too: a bag, filled by hand while it is open -
+            // and a bench's strip, the Fabrication Terminal's bench rack included,
+            // as vanilla's Shift+click fills any open sub-inventory (QuickMove)
             return plate != null && plate.Column == CharacterColumn
-                && (ContainerPolicy.IsViewedRack(plate.Container) || Recycler.Is(plate.Container));
+                && (ContainerPolicy.IsViewedRack(plate.Container) || Recycler.Is(plate.Container)
+                    || ContainerPolicy.IsBenchStrip(plate.Container));
         }
 
         // `slot` is the item the route is for: only a seed goes to a planter.
@@ -134,8 +138,14 @@ namespace IslandUI
                 // the badge may not promise what the click will not do
                 return HasReachStore() ? ToReachRoute : null;
             }
-            // a target food box is a target: food does not land at your feet instead
-            return Focus() == null && TargetBox() == null ? DropRoute : null;
+            // A target whose window is UP and takes nothing (a person's sheet, a pen,
+            // a signboard) takes the click: no drop behind a window you are looking
+            // into. One whose window is closed is no reason to refuse it - the target
+            // outlives its window (Tab from afar, the Inventory door shut), and then
+            // nothing on screen takes the item. A pen takes animals by the game's own
+            // drag, so it is one of those either way.
+            // A target food box is a target: food does not land at your feet instead.
+            return !_focusShown && TargetBox() == null ? DropRoute : null;
         }
 
         private static readonly List<InventorySlot> ReachStores = new List<InventorySlot>();
@@ -365,10 +375,11 @@ namespace IslandUI
             {
                 return;
             }
-            // a favourite stays in your bags until unmarked (FavouriteRules)
-            if (Favourites.IsFavourite(slot) && !route.ToYours)
+            // what the destination refuses stays in its cell (ContainerPolicy's
+            // gate): a favourite, a captive for a person's bag
+            if (!route.ToYours && ContainerPolicy.Refuses(_mn, slot, route.Into, out int caution))
             {
-                FavouriteRules.Refuse();
+                Refuse(caution);
                 return;
             }
             string key = slot.itemKey;
@@ -405,15 +416,13 @@ namespace IslandUI
                 AfterCtrlMove();
                 return;
             }
-            NPCManager npcs = _mn.npcMN;
             int moved = 0;
             if (route.ToYours)
             {
-                // vanilla's gate on taking an oversized carry item (QuickMove);
-                // caution 16 is its "cannot carry any more"
-                if (npcs != null && npcs.CheckCarrySize(key) && !npcs.CarriableCheck())
+                // the carry limit (ContainerPolicy's gate)
+                if (ContainerPolicy.RefusesYours(_mn, key, null, out caution))
                 {
-                    Refuse(16);
+                    Refuse(caution);
                     return;
                 }
                 CommonStates you = _mn.gameMN.pMove.common;
@@ -430,13 +439,6 @@ namespace IslandUI
             }
             else if (route.Into != null)
             {
-                // vanilla's gate on a person's bag: no oversized carry items
-                // (NPCToNPCCheck, caution 30)
-                if (Shared.ContainerKinds.IsCharacterBag(route.Into) && npcs != null && npcs.CheckCarrySize(key))
-                {
-                    Refuse(30);
-                    return;
-                }
                 InventorySlot into = route.Into;
                 ItemSlot[] intoSlots = VanillaContainerUI.LiveSlots(inv, into);
                 // a machine held without the game's panel has no poll to run its
@@ -449,9 +451,9 @@ namespace IslandUI
                     // own cell for it, never the first free one; a swap gives back
                     // what was there, to the cell the part left
                     int cellAt = CapsuleCtrlInto(inv, slot, into, intoSlots);
-                    if (cellAt == -2)
+                    if (cellAt < -1)
                     {
-                        Refuse(16);   // vanilla's "cannot carry any more"
+                        Refuse(-cellAt);   // what came back would pass the carry limit
                         return;
                     }
                     moved = cellAt >= 0 ? 1 : 0;
@@ -492,9 +494,7 @@ namespace IslandUI
             }
             if (moved == 0)
             {
-                // vanilla's two "no room"s: 2 "the inventory is full" for yours,
-                // 18 "cannot store any more" for a bag or chest
-                Refuse(route.ToYours ? 2 : 18);
+                Refuse(ContainerPolicy.NoRoom(route.ToYours));
                 return;
             }
             ReportWrite(plate, slot);
@@ -515,10 +515,7 @@ namespace IslandUI
         // Refused rather than done, and it says so: a silent no-op reads as a bug.
         private static void Refuse(int caution)
         {
-            if (_mn.eventMN != null)
-            {
-                _mn.eventMN.StartCoroutine(_mn.eventMN.GoCaution(caution));
-            }
+            ContainerPolicy.Say(_mn, caution);
         }
 
         // Harness doors, since /ui/click cannot hold Ctrl. CtrlRoutes: where the

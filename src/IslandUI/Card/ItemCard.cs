@@ -502,14 +502,14 @@ namespace IslandUI
                 var arrowGo = Owned.New("UsedInArrow");
                 arrowGo.transform.SetParent(content, false);
                 _usedInArrow = arrowGo.AddComponent<Image>();
-                _usedInArrow.sprite = Theme.Triangle;
+                _usedInArrow.sprite = Theme.Kit(Theme.FoldMark, 0);
                 _usedInArrow.color = Theme.TextDim;
                 _usedInArrow.raycastTarget = false;
                 var arrowRect = (RectTransform)arrowGo.transform;
                 arrowRect.anchorMin = new Vector2(0f, 1f);
                 arrowRect.anchorMax = new Vector2(0f, 1f);
                 arrowRect.pivot = new Vector2(0.5f, 0.5f);   // it rotates about itself
-                arrowRect.sizeDelta = new Vector2(ArrowSize, ArrowSize);
+                arrowRect.sizeDelta = Theme.FoldSize;
                 arrowGo.SetActive(false);
 
                 BuildRecipeView();

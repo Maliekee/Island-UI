@@ -128,6 +128,18 @@ namespace IslandUI
             {
                 KeptActs.RemoveAll(a => a.Placement);
             }
+            // THE ACTS THAT HANG ON WHO IS INSIDE FOLLOW THE CONTENTS: a cutting machine
+            // Tabbed empty kept the empty machine's acts after a body went in - no
+            // Startup until it was targeted again - because a thing we keep past
+            // vanilla's end (D158) is read off vanilla only while vanilla holds it, and
+            // nothing asks vanilla when a write of ours fills the rack. Held by us, a
+            // pole, toilet, body rack, restraint or milker of yours has those acts drawn
+            // by vanilla's own rule every read, from what is in it now (PredictContent).
+            if (!VanillaShowing(prop) && yours && !wreck && ContentActs(prop) != null)
+            {
+                KeptActs.RemoveAll(a => !a.Placement);
+                PredictContent(prop, ContentActs(prop));
+            }
             // A THING OF YOURS ALWAYS HAS ITS PLACEMENT ACTS, opened by vanilla or
             // not (a Tab-picked milker had nothing on its dock):
             // every building has Move and Remove, and Repair alone once it breaks -
@@ -271,10 +283,10 @@ namespace IslandUI
         // PropAction switches on). Only the kinds Tab opens from reach - a press
         // opens vanilla there and presses through (PressThingAct) - and only for
         // the owner, as UseProp lights a container's panel for its owner alone.
-        // Left to vanilla's own lighting: the acts that hang on who is in the
-        // container (a pole, a toilet, a rack, a restraint, a milker), which it
-        // reads off the container it has loaded, and the raft, whose use boards
-        // it - a walk to touch the reach kinds do not have.
+        // Not here: the acts that hang on who is in the container (a pole, a
+        // toilet, a rack, a restraint, a milker), drawn from its contents by
+        // PredictContent, and the raft, whose use boards it - a walk to touch the
+        // reach kinds do not have.
         private static void PredictActs(ItemInfo prop)
         {
             ItemData data = _mn.itemMN != null ? _mn.itemMN.FindItem(prop.itemKey) : null;
@@ -319,6 +331,99 @@ namespace IslandUI
             if (words != null && textId < words.Length)
             {
                 KeptActs.Add(new KeptAct { Name = "act" + state, Label = words[textId], State = state });
+            }
+        }
+
+        // A container whose acts hang on who is in it, or null
+        private static InventorySlot ContentActs(ItemInfo prop)
+        {
+            InventorySlot store = prop != null ? prop.GetComponent<InventorySlot>() : null;
+            if (store == null || store.slots == null || store.slots.Length == 0)
+            {
+                return null;
+            }
+            switch (store.type)
+            {
+                case InventorySlot.Type.Pole:
+                case InventorySlot.Type.Toilet:
+                case InventorySlot.Type.BodyRack:
+                case InventorySlot.Type.Restrain:
+                case InventorySlot.Type.Milk:
+                    return store;
+                default:
+                    return null;
+            }
+        }
+
+        // What vanilla's panel lights for such a container from its first cell
+        // (UIManager.PropPanelTypeChange: its itemSlot[50] is that cell while it has
+        // the container loaded, GetCurrentItemSlot reads the real one otherwise),
+        // condition for condition - including where vanilla is lax: the cutting
+        // machine lights Startup for anyone alive and uncut and leaves the fit to
+        // MachineDaruma. A press opens vanilla and presses through (PressThingAct),
+        // so what this draws is only ever what vanilla would light there.
+        private static void PredictContent(ItemInfo prop, InventorySlot store)
+        {
+            GameManager g = _mn.gameMN;
+            ItemSlot cell = _mn.inventory != null ? _mn.inventory.GetCurrentItemSlot(store, 0) : null;
+            CommonStates who = cell != null ? cell.common : null;
+            if (g == null)
+            {
+                return;
+            }
+            bool asMan = !PlayedAs.PlayingFriend(g) && GameManager.selectPlayer == 1;
+            switch (store.type)
+            {
+                case InventorySlot.Type.Pole:
+                    if (who != null && g.PoleNPCCheck(who.npcID) && who.sex != CommonStates.SexState.Execution_Pole && who.life > 0.0)
+                    {
+                        Predict(1, 1);
+                    }
+                    break;
+                case InventorySlot.Type.Toilet:
+                    if (asMan && who != null && (who.dead == 5 || who.dead == 0) && who.life > 0.0
+                        && (prop.itemKey == "gen_asswall_00" || prop.itemKey == "gen_asswall_01" || prop.itemKey == "gen_asswall_02"
+                            ? g.AssWallNPCCheck(who.npcID) : g.ToiletNPCCheck(who.npcID)))
+                    {
+                        Predict(0, 2);
+                    }
+                    break;
+                case InventorySlot.Type.BodyRack:
+                    if (_mn.itemMN != null && _mn.itemMN.IsChair(prop.itemKey))
+                    {
+                        if (asMan && who != null && who.sex == CommonStates.SexState.Daruma && who.dead != 100 && who.life > 0.0
+                            && _mn.sexMN != null && _mn.sexMN.SexCheckDaruma(g.playerCommons[GameManager.selectPlayer], who))
+                        {
+                            Predict(0, 1);
+                        }
+                        break;
+                    }
+                    bool uncut = who != null && who.dissect != null && who.dissect.Length > 0 && who.dissect[0] == 0;
+                    switch (prop.itemKey)
+                    {
+                        case "gen_guillotine_01":
+                            if (uncut && g.GuillotineNPCCheck(who.npcID) && who.sex != CommonStates.SexState.Execution_Pole) { Predict(1, 1); }
+                            break;
+                        case "gen_hanger_01":
+                            if (uncut && g.HangerNPCCheck(who.npcID) && who.sex != CommonStates.SexState.Execution_Pole && who.life > 0.0) { Predict(1, 1); }
+                            break;
+                        case "machine_daruma_01":
+                            if (uncut && who.dead != 100 && who.sex != CommonStates.SexState.Playing) { Predict(24, 1); }
+                            break;
+                    }
+                    break;
+                case InventorySlot.Type.Restrain:
+                    if (g.NPCUsable(who) && g.RestrainNPCCheck(who.npcID))
+                    {
+                        Predict(41, 31);
+                    }
+                    break;
+                case InventorySlot.Type.Milk:
+                    if (who != null && g.MilkNPCCheck(who.npcID))
+                    {
+                        Predict(9, 25);
+                    }
+                    break;
             }
         }
 
@@ -624,7 +729,7 @@ namespace IslandUI
             float height = n == 0 ? 33f : n == 1 ? 36f : 42f;
             MarkerCard(height);
             float width = MarkerWidth();
-            PlaceWorldMarker(screen, width, height, behind ? DoorTagExtra : 0f, FarWords(off, prop.transform.position));
+            PlaceWorldMarker(screen, width, height, behind ? DoorTagExtra : 0f, FarWords(off, behind ? door : prop.transform.position));
             if (behind)
             {
                 PaintDoorTag(inside, width, height, 0f);

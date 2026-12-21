@@ -19,7 +19,12 @@ namespace IslandEx
     //
     // This sets the playing music to the saved volume the moment it starts, from
     // the same static vanilla applies later, so the later step changes nothing.
-    // GoBGMFade needs nothing: it fades the new music up to the old one's volume.
+    // GoBGMFade fades the new music up to the OLD one's volume (SoundManager.cs:287),
+    // so a loud survivor passes its loudness on: the respawn's fade (DeathManager
+    // .PlayerDeath -> GoBGMFade(0)) started loud and settled later (Forgejo #258). A
+    // prefix on the coroutine's stub runs before its body reads that volume, and
+    // turns the playing music down to yours first - never up, so a fade from music
+    // vanilla left quieter stays as it was.
     // Off = vanilla's loud start.
     [HarmonyPatch]
     internal static class MusicVolume
@@ -57,6 +62,22 @@ namespace IslandEx
         private static void AfterGoBGMDontDestroy(SoundManager __instance)
         {
             Apply(__instance);
+        }
+
+        [HarmonyPatch(typeof(SoundManager), nameof(SoundManager.GoBGMFade))]
+        [HarmonyPrefix]
+        private static void BeforeGoBGMFade(SoundManager __instance)
+        {
+            if (_enabled == null || !_enabled.Value || !Plugin.Active || __instance == null || __instance.tmpBgm == null)
+            {
+                return;
+            }
+            AudioSource audio = __instance.tmpBgm.GetComponent<AudioSource>();
+            float saved = SaveManager.SaveSettingStatic.bgmVolumeStatic;
+            if (audio != null && audio.volume > saved)
+            {
+                audio.volume = saved;
+            }
         }
 
         [HarmonyPatch(typeof(SoundManager), "Start")]

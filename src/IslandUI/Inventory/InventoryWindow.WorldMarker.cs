@@ -548,7 +548,7 @@ namespace IslandUI
         }
 
         // how far you are from them, or null while they are in sight: across the
-        // ground, so a house's interior, 25 m under it, is as far as the house
+        // ground, to the door the arrow points at when one is between you (SeenAt)
         private static string FarWords(bool off, Vector3 feet)
         {
             GameObject player = _mn != null && _mn.gameMN != null ? _mn.gameMN.player : null;
@@ -899,7 +899,7 @@ namespace IslandUI
             if (status) { MarkerCard(height, MarkerStatusCard); } else { MarkerCard(height); }
             float width = MarkerWidth();
             if (status) { width = Mathf.Max(width, MarkerStatusWidth()); }
-            PlaceWorldMarker(screen, width, height, behind ? DoorTagExtra : 0f, FarWords(off, who.transform.position));
+            PlaceWorldMarker(screen, width, height, behind ? DoorTagExtra : 0f, FarWords(off, behind ? door : who.transform.position));
             if (behind)
             {
                 PaintDoorTag(inside, width, height, 0f);

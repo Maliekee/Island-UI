@@ -577,6 +577,41 @@ namespace IslandUI
                 + " m, yours " + (_mn.buildMN != null && _mn.buildMN.OwnCheck(best)) + ", live " + ReachRule.LiveProp(_mn, best);
         }
 
+        // For the harness: put the person at scene path `who` into slot 0 of the nearest
+        // body rack keyed `key` ("machine_daruma_01|<path>"), the way a carried body lands
+        // there - vanilla's Carry turns them into their npc item, the rack's own check
+        // places them. Sets up the cutting machine's Startup for a test world.
+        internal static string HarnessPutInRack(string spec)
+        {
+            int bar = spec.IndexOf('|');
+            if (bar < 0) { return "spec: key|path"; }
+            string key = spec.Substring(0, bar);
+            GameObject go = GameObject.Find(spec.Substring(bar + 1));
+            CommonStates who = go != null ? go.GetComponent<CommonStates>() : null;
+            PlayerMove p = _mn != null && _mn.gameMN != null ? _mn.gameMN.pMove : null;
+            if (who == null || p == null) { return "nobody at " + spec.Substring(bar + 1); }
+            InventorySlot rack = null;
+            float bestD = float.MaxValue;
+            foreach (ItemInfo info in Object.FindObjectsOfType<ItemInfo>())
+            {
+                InventorySlot s = info != null && info.itemKey == key && info.gameObject.activeInHierarchy
+                    ? info.GetComponent<InventorySlot>() : null;
+                float d = s != null ? (info.transform.position - p.transform.position).sqrMagnitude : float.MaxValue;
+                if (d < bestD) { bestD = d; rack = s; }
+            }
+            if (rack == null) { return "no rack " + key; }
+            ItemSlot slot = _mn.inventory.GetCurrentItemSlot(rack, 0);
+            if (!string.IsNullOrEmpty(slot.itemKey)) { return "rack slot 0 holds " + slot.itemKey; }
+            string item = _mn.itemMN.NPCIDToItem(who.npcID, who);
+            if (string.IsNullOrEmpty(item)) { return "no item for npc " + who.npcID; }
+            _mn.itemMN.ItemToSlot(_mn.itemMN.FindItem(item), slot, 1);
+            who.dead = 5;
+            slot.common = who;
+            who.gameObject.SetActive(false);
+            _mn.gameMN.BodyRackCheck(rack, 0);
+            return "put " + who.charaName + " (npc " + who.npcID + ", " + item + ") into " + key;
+        }
+
         // ...or onto the nearest one carrying a component, by its type's name - a person
         // ("ShopInfo": a trader) or a thing of yours ("BuildScaler", "PositionEdit") -
         // or a person by npcID ("npc:18,19,71": a crafter), and stood beside it

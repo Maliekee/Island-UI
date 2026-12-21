@@ -677,7 +677,7 @@ namespace IslandUI
             if (line.Style == StyleSegGhostDrop)
             {
                 const float chw = 7.5f, chh = 5f;   // KitDropdown's chevron
-                FormImage(row, "kit_chevron", 0, RefusedRim, left + fw - 6f - chw, y + (sh - chh) * 0.5f, chw, chh);
+                FormImage(row, Theme.FoldMark, 0, RefusedRim, left + fw - 6f - chw, y + (sh - chh) * 0.5f, chw, chh);
             }
         }
 

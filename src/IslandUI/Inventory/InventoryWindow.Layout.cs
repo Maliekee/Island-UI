@@ -323,6 +323,9 @@ namespace IslandUI
                 }
             }
 
+            // the target's inventory, floated, stands on the left slot's floor (InvFloat.cs)
+            ShiftInvFloatY();
+
             // THE SHEET HANGS FROM THE UNIT: the sheets appear under the
             // indicator. The column was stacked bottom-up from
             // the bar like every other; while the unit is the head, the whole stack
@@ -474,6 +477,7 @@ namespace IslandUI
             }
             PlaceSlotTabs(false);
             PlaceFloatTab();
+            PlaceInvFloatTab();
             // The header follows the final frame, including filtering and shrink.
             PlaceFilter();
 

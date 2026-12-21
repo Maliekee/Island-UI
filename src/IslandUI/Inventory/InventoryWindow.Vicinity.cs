@@ -14,8 +14,7 @@ namespace IslandUI
     // column at the left (the target dock's portrait card: a person on their sky
     // under a bar with their name, a thing's own picture on its enamel), and the real cells beside it, sockets
     // dark when empty and grey-brown when taken. No holder headers, no worn slots,
-    // never the shared backpack. The foot keeps the six family chips and All in /
-    // Stack / All out on the leather's buttons, with the Compact option between.
+    // never the shared backpack. Source filters, order and compact view live in the header.
     //
     // Measured in the design's pixels from the frame's top-left (layout.json) and
     // drawn at Theme.KitPpu, so one reference pixel at 1440p is one sprite pixel.
@@ -29,17 +28,13 @@ namespace IslandUI
         private const float VicIdentityX = -8f * VicPx;         // the column's left, from the gutter's (x = 24)
         private const float VicIdentityW = 64f * VicPx;
         private const float VicPictureW = 60f * VicPx;
-        private const float VicRowGap = 28f * VicPx;            // 14 under a row, the rule, 13 over the next
-        private const float VicRowRuleAt = 14f * VicPx;
+        private const float VicRowGap = 14f * VicPx;
+        private const float VicSectionH = 36f * VicPx;
         private const float VicBarW = 12f * VicPx;
         private const float VicBarX = 770f * VicPx;             // the track's left, from the frame's
         private const float VicFootH = 67f * VicPx;             // the rule over it to the frame's padding
-        private const float VicFootX = -6f * VicPx;             // its buttons from x = 26
         private const float VicFootW = 752f * VicPx;
         private const float VicButtonH = 39f * VicPx;
-        private const float VicChipW = 40f * VicPx;
-        private const float VicChipGap = 7f * VicPx;
-        private const float VicChipIcon = 29f * VicPx;
 
         // The vicinity's own list, wearing the facelift: the reach group while the
         // slot shows In reach, not the roster that shares its pool.
@@ -85,6 +80,98 @@ namespace IslandUI
             {
                 close.color = Color.white;
             }
+        }
+
+        // The visible groups have their own order, independent of the family
+        // filters. A hive belongs under Harvest, a cage on the same filter does not.
+        private enum VicSection { None, Bodies, Ground, Harvest, Storage, Materials, Benches, Breeding, Bags, Other }
+        private static readonly Dictionary<InventorySlot, VicSection> VicSections =
+            new Dictionary<InventorySlot, VicSection>(new ByReference());
+
+        private static VicSection VicSectionOf(InventorySlot row)
+        {
+            switch (ContainerPolicy.FamilyOf(row))
+            {
+                case ContainerPolicy.Family.Bodies: return VicSection.Bodies;
+                case ContainerPolicy.Family.Ground: return VicSection.Ground;
+                case ContainerPolicy.Family.Breeding: return VicSection.Breeding;
+                case ContainerPolicy.Family.Harvest: return VicSection.Harvest;
+                case ContainerPolicy.Family.Chests: return VicSection.Storage;
+                case ContainerPolicy.Family.Materials: return VicSection.Materials;
+                case ContainerPolicy.Family.Benches: return VicSection.Benches;
+                case ContainerPolicy.Family.Bags: return VicSection.Bags;
+                default: return VicSection.Other;
+            }
+        }
+
+        private static string VicSectionTitle(VicSection section)
+        {
+            switch (section)
+            {
+                case VicSection.Bodies: return Shared.Loc.Get("reach.section.bodies", "Bodies");
+                case VicSection.Ground: return Shared.Loc.Get("reach.section.ground", "Ground");
+                case VicSection.Harvest: return Shared.Loc.Get("reach.section.harvest", "Harvest");
+                case VicSection.Storage: return Shared.Loc.Get("inv.section.storage", "Storage");
+                case VicSection.Materials: return Shared.Loc.Get("reach.chip.materials", "Material storages");
+                case VicSection.Benches: return Shared.Loc.Get("reach.chip.benches", "Workbench strips");
+                case VicSection.Breeding: return Shared.Loc.Get("reach.chip.breeding", "Cages, traps, planters");
+                case VicSection.Bags: return Shared.Loc.Get("reach.chip.bags", "Your people's bags");
+                default: return Shared.Loc.Get("craft.section.other", "Other");
+            }
+        }
+
+        // A heading rides above its first row. Include it in the layout height,
+        // keeping the actual grid rect, hit tests and frozen wash on the row alone.
+        private static void BindVicSections()
+        {
+            for (int i = 0; i < ReachOrder.Count; i++)
+            {
+                Plate row = ReachPlates[i];
+                row.Height = row.Window.Rect.sizeDelta.y;
+                VicSection section = SectionAt(ReachOrder, i);
+                bool start = section != VicSection.None && section != SectionAt(ReachOrder, i - 1);
+                if (!start)
+                {
+                    SetShown(row.VicSectionName, false);
+                    SetShown(row.VicSectionCount, false);
+                    continue;
+                }
+                int count = 0;
+                for (int j = i; j < ReachOrder.Count && SectionAt(ReachOrder, j) == section; j++)
+                {
+                    if (ReachPlates[j].Frozen == 0) { count++; }
+                }
+                row.Height += VicSectionH;
+                if (row.VicSectionName == null)
+                {
+                    row.VicSectionName = Facelift.Text(row.Window.Content, "Section", true, 19f,
+                        Facelift.VicCaption, TextAlignmentOptions.MidlineLeft);
+                    row.VicSectionCount = Facelift.Text(row.Window.Content, "SectionCount", false, 17f,
+                        Facelift.VicCaption, TextAlignmentOptions.MidlineRight);
+                }
+                SetShown(row.VicSectionName, true);
+                SetShown(row.VicSectionCount, true);
+                row.VicSectionName.text = VicSectionTitle(section);
+                row.VicSectionCount.text = count.ToString();
+                float width = row.Window.Rect.sizeDelta.x;
+                float top = -VicSectionH + 3f * VicPx;
+                Theme.Place(row.VicSectionName, VicIdentityX, top, width - 58f * VicPx, 28f * VicPx);
+                Theme.Place(row.VicSectionCount, VicIdentityX + width - 58f * VicPx, top, 58f * VicPx, 28f * VicPx);
+                if (i > 0)
+                {
+                    if (row.Separator == null) { row.Separator = NewChildImage(row, "Separator"); }
+                    row.Separator.color = Facelift.VicRule;
+                    row.Separator.preserveAspect = false;
+                    Theme.Place(row.Separator, VicIdentityX, -VicSectionH, width, VicPx);
+                    SetShown(row.Separator, true);
+                }
+            }
+        }
+
+        private static VicSection SectionAt(List<InventorySlot> rows, int i)
+        {
+            if (i < 0 || !Settings.VicinityGroupByType.Value) { return VicSection.None; }
+            return VicSections.TryGetValue(rows[i], out VicSection value) ? value : VicSection.Other;
         }
 
         // ---------- a holder's identity ----------
@@ -255,6 +342,8 @@ namespace IslandUI
         // a pooled plate that drew a vicinity holder, back to what other skins expect
         private static void ShedVicinity(Plate plate)
         {
+            SetShown(plate.VicSectionName, false);
+            SetShown(plate.VicSectionCount, false);
             SetShown(plate.VicMount, false);
             SetShown(plate.VicSky, false);
             SetShown(plate.VicHigher, false);
@@ -265,7 +354,7 @@ namespace IslandUI
 
         // ---------- the held order, shown ----------
 
-        // THE ORDER HOLDS while the pointer is on the list or an item is in hand
+        // THE ORDER HOLDS while the pointer is anywhere on the Vicinity window
         // (OrderReach), so a row never moves under the pointer - and the hold was
         // invisible: you walked up to a bench and it stayed below a chest further
         // off. Two things say it now. A row that belongs higher wears an up arrow

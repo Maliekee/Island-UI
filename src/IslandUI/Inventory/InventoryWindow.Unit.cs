@@ -182,7 +182,9 @@ namespace IslandUI
             _veils.Clear();
             // the vicinity's foot lived under the same root
             _reachFoot = null;
-            _reachFootRow = null;
+            _vicHead = null;
+            _vicMenu = _vicPressed = null;
+            VicKeys.Clear();
             _reachFootTip = null;
             _reachFootBound = false;
             FootChips.Clear();
@@ -332,7 +334,7 @@ namespace IslandUI
             // expand/collapse, so the sheet's existence is said
             _unitChevron = Theme.KitImage(_unit.transform, "Chevron", "kit_chip_walnut_round", 0, Color.white);
             _unitChevron.raycastTarget = true;
-            _unitChevronGlyph = Theme.KitImage(_unitChevron.transform, "Glyph", "kit_chevron", 0, Theme.KitCream);
+            _unitChevronGlyph = Theme.KitImage(_unitChevron.transform, "Glyph", Theme.FoldMark, 0, Theme.KitCream);
             _unitChevronGlyph.raycastTarget = false;
 
             _unitName = Theme.MakeKitText(_unit.transform, "Name", SheetTextSize, Theme.KitCream,
@@ -1159,7 +1161,11 @@ namespace IslandUI
                 Held = talk ? () => TalkBubble.OpenFor(who) : (System.Func<bool>)null,
                 Open = craft ? () => HudOpen("craft") : (System.Func<bool>)null,
                 Press = talk ? () => TalkBubble.Toggle(_mn, who, () => PressUnitAct(who, name))
-                    : craft ? () => { if (HudOpen("craft")) _mn.uiMN.LeftPanelState(0); else PressUnitAct(who, name); }
+                    : craft ? () =>
+                    {
+                        if (HudOpen("craft")) _mn.uiMN.LeftPanelState(0);
+                        else OpenOnStation(AggregatedCrafting.CrafterPanel(who), () => PressUnitAct(who, name));
+                    }
                     : (System.Action)(() => PressUnitAct(who, name)),
             };
         }

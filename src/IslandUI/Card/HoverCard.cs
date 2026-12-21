@@ -419,17 +419,24 @@ namespace IslandUI
         // food and its favRate, from ItemManager.favoriteFood. One row per food with
         // the food's own icon, labelled on the first.
         //
-        // Looked up here rather than through GetFavoriteID, which answers 0 for a
-        // kind with no list and so shows the first kind's foods for it.
+        // The list is the one the GAME uses: ItemManager.GetFavoriteID,
+        // which answers the kind's own list or, for a kind with none, list 0. That
+        // fallback is not a tooltip quirk - the cage's taming tick
+        // (GameManager.PetCheck) feeds from the same lookup, so list 0 is what such
+        // an animal or person really eats. An exact-name match used to stand here
+        // and dropped the reading for every kind on the fallback: a carried mob or
+        // a caged turtle showed no "Likes" at all. Restated with null guards
+        // rather than called, since GetFavoriteID trips on a null entry.
         private static float RenderFavorites(ManagersScript mn, ItemData item, float y)
         {
+            ItemManager.FavoriteFoodList[] lists = mn.itemMN.favoriteFood;
             if (item.toolType != ItemData.ToolType.NPC && item.toolType != ItemData.ToolType.Animal
-                || mn.itemMN.favoriteFood == null)
+                || lists == null || lists.Length == 0)
             {
                 return y;
             }
-            ItemManager.FavoriteFoodList list = null;
-            foreach (ItemManager.FavoriteFoodList f in mn.itemMN.favoriteFood)
+            ItemManager.FavoriteFoodList list = lists[0];
+            foreach (ItemManager.FavoriteFoodList f in lists)
             {
                 if (f != null && f.npcData != null && f.npcData.name == item.name)
                 {
@@ -453,6 +460,93 @@ namespace IslandUI
                 first = false;
             }
             return y;
+        }
+
+        // For the harness, read-only: every liked-food list with its owner and
+        // length, so the card's worst case is known. "-" owns the fallback list 0.
+        internal static string FavoriteFoodStats()
+        {
+            ManagersScript mn = UnityEngine.Object.FindObjectOfType<ManagersScript>();
+            ItemManager.FavoriteFoodList[] lists = mn != null ? mn.itemMN.favoriteFood : null;
+            if (lists == null) return "no lists";
+            var sb = new System.Text.StringBuilder();
+            int max = 0; string maxOwner = "-";
+            for (int i = 0; i < lists.Length; i++)
+            {
+                ItemManager.FavoriteFoodList f = lists[i];
+                string owner = f != null && f.npcData != null ? f.npcData.name : "-";
+                int n = 0;
+                if (f != null && f.favoData != null)
+                {
+                    foreach (ItemManager.FavoriteData d in f.favoData)
+                    {
+                        if (d != null && d.item != null) n++;
+                    }
+                }
+                if (n > max) { max = n; maxOwner = owner + "#" + i; }
+                sb.Append(i).Append(':').Append(owner).Append('=').Append(n).Append("; ");
+            }
+            sb.Append("| max=").Append(max).Append(" at ").Append(maxOwner);
+            return sb.ToString();
+        }
+
+        // For the harness, read-only: is the card up, whose it is, and what it
+        // holds - its rows by label ("Kind|Level|Likes x7"), the Likes run counted
+        // on its own. The free-text parts (name, sections) come last.
+        internal static string CardState()
+        {
+            if (_window == null || _window.Go == null)
+            {
+                return "visible=false built=false";
+            }
+            if (!_window.Go.activeSelf)
+            {
+                return "visible=false";
+            }
+            return "visible=true owner=" + (_external ? _owner.ToString() : "vanilla") + " "
+                + Describe(_external && _externalKey != null ? _externalKey : "-");
+        }
+
+        // For the harness, which cannot hover: render the card for `key` as a hover
+        // over its cell does, read it, and take it down again in the same call, so
+        // nothing is left on screen. Refused while a real hover has the card up.
+        internal static string HarnessCard(string key)
+        {
+            if (!Settings.CustomItemTooltip.Value)
+            {
+                return "card off";
+            }
+            if (_window != null && _window.Go != null && _window.Go.activeSelf)
+            {
+                return "busy: card up";
+            }
+            ManagersScript mn = UnityEngine.Object.FindObjectOfType<ManagersScript>();
+            if (mn == null || mn.itemMN == null || mn.uiMN == null)
+            {
+                return "no managers";
+            }
+            ItemData item = mn.itemMN.FindItem(key);
+            if (item == null)
+            {
+                return "no item " + key;
+            }
+            if (!EnsureBuilt(mn, mn.uiMN))
+            {
+                return "not built";
+            }
+            Render(mn, item);
+            string read = "rendered " + Describe(key);
+            Hide();
+            return read;
+        }
+
+        private static string Describe(string key)
+        {
+            int rows = 0, likes = 0;
+            string sections = _stats != null
+                ? _stats.Summary(Shared.Loc.Get("card.likes", "Likes"), out rows, out likes) : "";
+            return "key=" + key + " rows=" + rows + " likes=" + likes
+                + " name=" + (_name != null ? _name.text : "-") + " sections=" + sections;
         }
 
         // WHAT THE OPEN RECYCLER DOES WITH IT: while a recycling

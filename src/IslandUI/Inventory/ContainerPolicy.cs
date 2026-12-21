@@ -60,6 +60,16 @@ namespace IslandUI
             return c != null && PolledRack(c.type) && RackList.Contains(c.type);
         }
 
+        // A bench's material strip, the Fabrication Terminal's bench rack included.
+        // Vanilla's Shift+click (QuickMove) moves into and out of ANY open
+        // sub-inventory with no type gate, benches among them, so the open bench
+        // window keeps that ability. Only ever as the TARGETED machine
+        // (CtrlMovesMachine): a sweep still leaves every bench strip alone.
+        internal static bool IsBenchStrip(InventorySlot c)
+        {
+            return c != null && c.slots != null && EngineOf(c) == Engine.Bench;
+        }
+
         // A planter's cell takes one seed, placed only by a click (InventoryWindow.PlantOne)
         internal static bool IsPlanter(InventorySlot c)
         {
@@ -128,6 +138,7 @@ namespace IslandUI
             // Forgejo #172). Shown or hidden, like Bodies: taken by hand or by All
             // out through the game's own pickup, never written into by a sweep.
             Ground,
+            Harvest,
             // Not filterable yet: benches, treasure, racks, props. They are not
             // in the pool at all, so there is nothing for a box to turn off.
             Other,
@@ -159,6 +170,7 @@ namespace IslandUI
             {
                 case Family.Materials: mode = Settings.ReachMaterials.Value; break;
                 case Family.Chests: mode = Settings.ReachChests.Value; break;
+                case Family.Harvest: mode = Settings.ReachHarvest.Value; break;
                 case Family.Breeding: mode = Settings.ReachBreeding.Value; break;
                 case Family.Benches: mode = Settings.ReachBenches.Value; break;
                 case Family.Bags: mode = Settings.ReachBags.Value; break;
@@ -175,7 +187,8 @@ namespace IslandUI
         // write, and BulkSafe says why that cannot be made whole there.
         internal static bool CanStack(Family f)
         {
-            return f != Family.Bags && f != Family.Bodies && f != Family.Breeding && f != Family.Ground;
+            return f != Family.Bags && f != Family.Bodies && f != Family.Breeding
+                && f != Family.Harvest && f != Family.Ground;
         }
 
         // Hidden -> Show -> Stack -> Hidden. One click, one step, and the cycle
@@ -205,6 +218,7 @@ namespace IslandUI
             {
                 case Family.Materials: Settings.ReachMaterials.Value = mode; break;
                 case Family.Chests: Settings.ReachChests.Value = mode; break;
+                case Family.Harvest: Settings.ReachHarvest.Value = mode; break;
                 case Family.Breeding: Settings.ReachBreeding.Value = mode; break;
                 case Family.Benches: Settings.ReachBenches.Value = mode; break;
                 case Family.Bags: Settings.ReachBags.Value = mode; break;
@@ -229,6 +243,157 @@ namespace IslandUI
             CommonStates owner = IsCharacterBag(c) ? c.transform.parent.GetComponent<CommonStates>() : null;
             return owner != null && ReachRule.Body(owner)
                 && owner.employ != CommonStates.Employ.Friend && owner.employ != CommonStates.Employ.Favorite;
+        }
+
+        // ---------- the move gate ----------
+        //
+        // MAY THIS ITEM GO THERE. Every way of moving an item - a click or a drag
+        // let go over a cell, Ctrl+click, a drop on a person, Move All, the game's
+        // own Shift+click, the capsule's moves, a pickup into your bag - asks here,
+        // so each rule is decided once and not in a copy per gesture. True with the
+        // refusal to show (Say) when it may not; the caller keeps the item where it
+        // was (in hand, or in its cell), or a bulk move skips it without a word.
+        // Two doors, by where the item goes, and the caution for no room.
+
+        // The favourite's refusal: said at the cursor (FavouriteRules.Refuse), not
+        // by a caution of the game's, and an item held in hand goes home.
+        internal const int Kept = -1;
+
+        // INTO ANYTHING NOT YOURS: a chest, a person's bag, a planter, a machine,
+        // the world. `into` is the container when there is one (null: the world,
+        // nearby storage, the game's Shift+click, a planter of ours).
+        //   a favourite        never leaves your bags until unmarked (FavouriteRules)
+        //   a person's bag     the game's rule, verbatim (ItemSlot.OnClick, and
+        //                      NPCToNPCCheck for its Shift+click): nothing
+        //                      NPCManager.CheckCarrySize calls oversized - a captive,
+        //                      a large carry item - into a person's bag, a body's
+        //                      included; caution 30, "NPCs cannot carry NPCs". Your
+        //                      own bag is not a person's bag here: the game never
+        //                      opens it as one, and it is the other door's.
+        // The favourite first: a marked captive says why it stays, as it always did
+        // on Ctrl+click.
+        internal static bool Refuses(ManagersScript mn, ItemSlot from, InventorySlot into, out int caution)
+        {
+            caution = 0;
+            if (Favourites.Any && Favourites.IsFavourite(from))
+            {
+                caution = Kept;
+                return true;
+            }
+            string key = from != null ? from.itemKey : null;
+            if (string.IsNullOrEmpty(key) || mn == null || mn.npcMN == null || !IsCharacterBag(into))
+            {
+                return false;
+            }
+            CommonStates owner = into.transform.parent.GetComponent<CommonStates>();
+            if (mn.gameMN != null && mn.gameMN.pMove != null && ReferenceEquals(owner, mn.gameMN.pMove.common))
+            {
+                return false;
+            }
+            if (mn.npcMN.CheckCarrySize(key))
+            {
+                caution = 30;
+                return true;
+            }
+            return false;
+        }
+
+        // INTO YOUR BAGS (the Shared Bag and your own bag), `key` coming in and,
+        // in a trade, `givesBack` going out the other way:
+        //   the carry limit    the game's rule (NPCManager.CarriableCheck, its
+        //                      QuickMove and pickup): an oversized item comes to
+        //                      you only while you carry fewer than your skill
+        //                      allows; caution 16, "cannot carry any more". A
+        //                      trade of one oversized item for another carries no
+        //                      more than before, so it is let through.
+        // Asked without CarriableCheck's own caution, which the caller says once.
+        internal static bool RefusesYours(ManagersScript mn, string key, string givesBack, out int caution)
+        {
+            caution = 0;
+            NPCManager npcs = mn != null ? mn.npcMN : null;
+            if (npcs == null || string.IsNullOrEmpty(key) || !npcs.CheckCarrySize(key)
+                || (!string.IsNullOrEmpty(givesBack) && npcs.CheckCarrySize(givesBack)))
+            {
+                return false;
+            }
+            if (!Carried(mn, out int count, out int max) || count < max)
+            {
+                return false;
+            }
+            caution = 16;
+            return true;
+        }
+
+        // HEAVY: what counts toward the carry limit - the game's own test
+        // (NPCManager.CheckCarrySize: a captive, a deer, a bear; a rabbit or a
+        // chicken does not). The cells' weight mark asks this, never
+        // CarriableCheck, which cautions as it answers.
+        internal static bool Heavy(ManagersScript mn, string key)
+        {
+            return !string.IsNullOrEmpty(key) && mn != null && mn.npcMN != null && mn.npcMN.CheckCarrySize(key);
+        }
+
+        // THE CARRY LIMIT'S TWO NUMBERS, the ones the gate above refuses by: the
+        // game's count (GetCarryCount, with your own bag added by
+        // CarryCascade.GetCarryCount_Postfix) against CarryMAX. Your bag's head
+        // shows the same two (PlaceLeatherFrame), so it can never disagree with
+        // the refusal. GetCarryCount also writes the HUD's counter, the same
+        // number: asked once per window refresh, never per cell.
+        internal static bool Carried(ManagersScript mn, out int count, out int max)
+        {
+            count = 0;
+            max = 0;
+            NPCManager npcs = mn != null ? mn.npcMN : null;
+            if (npcs == null || mn.inventory == null || mn.skillMN == null)
+            {
+                return false;
+            }
+            count = npcs.GetCarryCount();
+            max = npcs.CarryMAX();
+            return true;
+        }
+
+        // NO ROOM, after a move that found none: the game's two cautions, 2 "the
+        // inventory is full" for your bags and 18 "cannot store any more" for
+        // anything else.
+        internal static int NoRoom(bool yours)
+        {
+            return yours ? 2 : 18;
+        }
+
+        // For the harness, read-only: the carry limit as the gate sees it - the
+        // game's own count and limit, and the gate's caution (0: let through) for
+        // `oversized` coming in, traded for another of its size, traded for
+        // `plain`, and for `plain` coming in.
+        internal static string CarryProbe(string oversized, string plain)
+        {
+            ManagersScript mn = UnityEngine.Object.FindObjectOfType<ManagersScript>();
+            NPCManager npcs = mn != null ? mn.npcMN : null;
+            if (npcs == null)
+            {
+                return "no game";
+            }
+            RefusesYours(mn, oversized, null, out int comes);
+            RefusesYours(mn, oversized, oversized, out int trade);
+            RefusesYours(mn, oversized, plain, out int swap);
+            RefusesYours(mn, plain, null, out int light);
+            return "oversized=" + npcs.CheckCarrySize(oversized) + " plainOversized=" + npcs.CheckCarrySize(plain)
+                + " carry=" + npcs.GetCarryCount() + "/" + npcs.CarryMAX()
+                + " in=" + comes + " trade=" + trade + " swap=" + swap + " plain=" + light;
+        }
+
+        // A refusal said: the game's caution, or the favourite's word at the cursor.
+        internal static void Say(ManagersScript mn, int caution)
+        {
+            if (caution == Kept)
+            {
+                FavouriteRules.Refuse();
+                return;
+            }
+            if (mn != null && mn.eventMN != null)
+            {
+                mn.eventMN.StartCoroutine(mn.eventMN.GoCaution(caution));
+            }
         }
 
         // What the vicinity window's All in · Stack · All out may write: plain
@@ -260,11 +425,14 @@ namespace IslandUI
         // BulkTarget.
         internal static bool HarvestSource(InventorySlot c)
         {
-            if (c == null || c.slots == null || IsWrecked(c) || EngineOf(c) != Engine.Breed
-                || !FamilyShown(Family.Breeding))
-            {
-                return false;
-            }
+            return c != null && c.slots != null && !IsWrecked(c) && EngineOf(c) == Engine.Breed
+                && FamilyShown(Family.Harvest) && IsHarvestProp(c);
+        }
+
+        // Classification must not depend on visibility. Otherwise a hidden hive
+        // would turn into a regular breeding prop and reappear under that switch.
+        private static bool IsHarvestProp(InventorySlot c)
+        {
             var info = c.GetComponent<ItemInfo>();
             switch (info != null ? info.itemKey : null)
             {
@@ -376,7 +544,7 @@ namespace IslandUI
             switch (EngineOf(c))
             {
                 case Engine.Breed:
-                    return Family.Breeding;
+                    return IsHarvestProp(c) ? Family.Harvest : Family.Breeding;
                 case Engine.Bench:
                     return Family.Benches;
                 case Engine.Inert:

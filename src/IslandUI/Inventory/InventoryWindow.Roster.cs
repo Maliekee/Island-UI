@@ -346,13 +346,14 @@ namespace IslandUI
             }
         }
 
-        // VANILLA'S BUCKETS, BORROWING A NAME. GetNPCColorID sorts everyone into
+        // VANILLA'S BUCKETS, NAMED AS GROUPS. GetNPCColorID sorts everyone into
         // ten colour buckets and the game gives them no words at all - its own
-        // pages are numbered buttons wearing a count - so the heading takes the
-        // localised type name of the first person in the bucket, which is a real
-        // name from the game rather than an invented one. It is not the whole
-        // truth (bucket 0 holds nine npcIDs), and it stands until the look decides
-        // whether these sections want names of their own.
+        // pages are numbered buttons wearing a count. The heading used to borrow
+        // the localised type name of the bucket's first member ("Mummy",
+        // "Balphant"), which read as one person's name and was not the whole
+        // truth (bucket 0 holds nine npcIDs). Mal has ruled since: each bucket
+        // gets a plural name of its own (KindGroupName); a bucket without one -
+        // a modded npcID's (10) - still borrows its first member's type name.
         private static readonly Dictionary<int, string> KindSections = new Dictionary<int, string>();
 
         // ...except where the borrowed name is a PERSON'S. Bucket 5 is the game's
@@ -374,6 +375,27 @@ namespace IslandUI
             return _mn.uiMN != null ? _mn.uiMN.GetNPCColorID(who.npcID) : 0;
         }
 
+        // What each of the game's buckets holds (UIManager.GetNPCColorID, by
+        // npcID): 0 the men - male, big and small natives, guards, the young men;
+        // 1 the young women; 2 the girls; 3 the women - large natives, mummies, the
+        // underground women; 4 everyone the game does not place, mostly creatures;
+        // 6 the boys; 7 the elders. 5 is the story characters (KindSection), 8 and
+        // 9 the main characters, folded into 5 (RosterKind).
+        private static string KindGroupName(int kind)
+        {
+            switch (kind)
+            {
+                case 0: return Shared.Loc.Get("roster.kind.men", "Men");
+                case 1: return Shared.Loc.Get("roster.kind.young_women", "Young women");
+                case 2: return Shared.Loc.Get("roster.kind.girls", "Girls");
+                case 3: return Shared.Loc.Get("roster.kind.women", "Women");
+                case 4: return Shared.Loc.Get("roster.kind.others", "Others");
+                case 6: return Shared.Loc.Get("roster.kind.boys", "Boys");
+                case 7: return Shared.Loc.Get("roster.kind.elders", "Elders");
+                default: return null;
+            }
+        }
+
         // Only the game's own names are cached; the mod's words are read at use,
         // so a language switch reaches them.
         private static string KindSection(RosterEntry e)
@@ -382,7 +404,11 @@ namespace IslandUI
             {
                 return Shared.Loc.Get("roster.kind.story", "Story characters");
             }
-            string name;
+            string name = KindGroupName(e.Kind);
+            if (name != null)
+            {
+                return name;
+            }
             if (KindSections.TryGetValue(e.Kind, out name))
             {
                 return name;
@@ -394,6 +420,29 @@ namespace IslandUI
             }
             KindSections[e.Kind] = name;
             return name;
+        }
+
+        // For the harness: the roster's Kind sections as the Kind sort heads them -
+        // bucket, heading, and the first member's own type name beside it.
+        internal static string RosterKindHeads()
+        {
+            if (_mn == null || _mn.npcMN == null)
+            {
+                return "no game";
+            }
+            var seen = new HashSet<int>();
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < Roster.Count; i++)
+            {
+                RosterEntry e = Roster[i];
+                if (e.Who == null || !seen.Add(e.Kind))
+                {
+                    continue;
+                }
+                sb.Append(e.Kind).Append('=').Append(KindSection(e))
+                    .Append(" (").Append(KindName(_mn.npcMN, e.Who)).Append(") | ");
+            }
+            return sb.Length > 0 ? sb.ToString() : "nobody";
         }
 
         private static string VicinitySection(RosterEntry e)
@@ -1348,7 +1397,7 @@ namespace IslandUI
             {
                 return RosterBarH + GroupMemberGap;
             }
-            return _reachFootBound ? ReachFootH() + GroupMemberGap : 0f;
+            return _reachFootBound ? VicFootH + GroupMemberGap : 0f;
         }
 
         // For the harness: what vanilla says a target offers, read rather

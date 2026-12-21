@@ -153,7 +153,7 @@ namespace IslandUI
         {
             if (BoxFull(box))
             {
-                Refuse(18);   // vanilla's "cannot store any more"
+                Refuse(ContainerPolicy.NoRoom(false));
             }
             else if (ReachRule.Live(_mn, box))
             {
@@ -208,16 +208,15 @@ namespace IslandUI
             {
                 return;
             }
-            // vanilla's gate on a person's bag: no oversized carry items (caution 30)
-            if (_mn.npcMN != null && _mn.npcMN.CheckCarrySize(key))
+            if (ContainerPolicy.Refuses(_mn, hand, who.bag, out int caution))
             {
-                Refuse(30);
+                Refuse(caution);
                 return;
             }
             int moved = MoveSome(inv, hand, count, part => MoveStack(inv, part, bag, bag.Length, false, out _));
             if (moved == 0)
             {
-                Refuse(18);   // vanilla's "cannot store any more"
+                Refuse(ContainerPolicy.NoRoom(false));
                 return;
             }
             if (string.IsNullOrEmpty(hand.itemKey))

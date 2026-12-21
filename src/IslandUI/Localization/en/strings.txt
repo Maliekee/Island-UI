@@ -149,6 +149,7 @@ card.class=Class
 card.crafter=Crafter
 card.durability=Durability
 card.equip=Equip
+card.fits=Fits
 card.food=Food
 card.get=Get
 card.hp=HP
@@ -296,14 +297,17 @@ console.unknown.help=({0} lists them)
 console.welcome.one=The game's command line. {0} command; type {1} for the list.
 console.welcome.other=The game's command line. {0} commands; type {1} for the list.
 
+craft.group.bench=Bench
+craft.group.caption=Group
 craft.group.costume=Costume
 craft.group.decoration=Decoration
+craft.group.enter=Enter
 craft.group.facility=Facility
 craft.group.food=Food
-craft.group.none=None
 
 craft.group.other=Other
 
+craft.group.term=Term
 craft.group.weapon=Weapon
 
 craft.no_matches=No matches
@@ -334,10 +338,13 @@ craft.section.type.support=Support
 craft.section.type.tool=Tool
 craft.section.type.tool2=Tool2
 
-craft.sections.by_bench=Sections by bench
+craft.sections.by_bench=Sort by bench
 craft.sections.by_bench_tip=Each recipe under where it is made: by hand, then every bench and crafter in reach.
-craft.sections.by_group=Sections by group
+craft.sections.by_group=Sort by group
 craft.sections.by_group_tip=Each recipe under the game's own group: Facility, Weapon, Costume, Decoration, Food or Other.
+craft.sections.hide=Hide sections
+craft.sections.show=Show sections
+craft.sections.toggle_tip=Keep the current order and filters.
 
 dossier.age=AGE
 dossier.always_run=ALWAYS RUN
@@ -476,6 +483,10 @@ inv.act.sleep=Sleep
 inv.act.use=Use
 
 inv.bag=Bag
+
+inv.carry.count={0}/{1} carried
+inv.carry.full={0}/{1} full
+
 inv.character=Character
 
 inv.chest.click_to_open=click it to open
@@ -1217,9 +1228,7 @@ quicksave.saved=Saved to slot {0}
 quicksave.saved_backup=Saved to the backup slot
 quicksave.saving=Saving…
 
-reach.all_in=All in
 reach.all_in.help=Everything in your bags goes to the chests listed here: to one already holding it first, then the nearest with room. Favourites stay.
-reach.all_out=All out
 
 reach.all_out.ground=Then what lies on the ground, picked up as by hand.
 
@@ -1236,16 +1245,17 @@ reach.chip.bags=Your people's bags
 reach.chip.bags.help=The bags of the people you employ, within reach.
 reach.chip.benches=Workbench strips
 reach.chip.benches.help=Each workbench's own ten-slot strip.
-reach.chip.bodies=On the ground
-reach.chip.bodies.help=Loose items lying on the ground, and the pockets of the downed and the dead, within reach.
+reach.chip.bodies.help=Pockets of the downed and the dead.
 reach.chip.breeding=Cages, traps, planters
-reach.chip.breeding.help=Cages, traps, planters, hives, poultry boxes, mushroom logs, herb boxes.
+reach.chip.breeding.help=Cages, traps and planters outside the Harvest group.
 reach.chip.bulk={0} · {1} · {2} reach it.
 reach.chip.by_hand=Listed; move things by hand.
 reach.chip.chests=Chests and boxes
 reach.chip.chests.help=Wooden and iron chests, boxes, the mine's output.
 reach.chip.click_hide=Click to hide.
+reach.chip.ground.help=Loose items lying on the ground.
 reach.chip.harvest={0} takes the harvest; the rest by hand.
+reach.chip.harvest.help=Hives, coops, fish traps, herb and mushroom farms.
 reach.chip.hidden=hidden
 reach.chip.hidden.help=Not listed here. Click to show.
 reach.chip.let_stack=Click to let the quick-stack key fill it too.
@@ -1255,7 +1265,6 @@ reach.chip.shown=shown
 reach.chip.shown_stack=shown, quick-stack fills it
 reach.chip.shown_stack.help=The quick-stack key may deposit here too. Click to hide.
 
-reach.compact=Compact
 reach.container=Container
 reach.free=free
 
@@ -1266,10 +1275,28 @@ reach.ground=On the ground
 
 reach.identity.select=Click to select.
 
+reach.nearest=Nearest
 reach.only_filtered=Only what matches the filter.
+
+reach.section.bodies=Bodies
+reach.section.ground=Ground
+reach.section.harvest=Harvest
+
+reach.slots.hide=Hide empty slots
+reach.slots.show=Show all slots
+
+reach.sources=Sources
 reach.stack=Stack
 reach.stack.help=What a listed chest already holds goes to it. Favourites stay.
+reach.store=Store all
+reach.store.note=Fill stacks, then use free storage slots
+reach.store_matches=Store matches
+reach.take=Take all
+reach.take.note=Includes storage, bodies, harvest and loose items
+reach.take_matches=Take matches
 reach.title=In reach
+reach.transfers=Transfers
+reach.type=Type
 
 recipe.bench=BENCH
 
@@ -1363,8 +1390,15 @@ roster.job.training=Training
 roster.job.wood=Wood
 roster.job.working=Working
 
+roster.kind.boys=Boys
+roster.kind.elders=Elders
+roster.kind.girls=Girls
+roster.kind.men=Men
 roster.kind.numbered=Kind {0}
+roster.kind.others=Others
 roster.kind.story=Story characters
+roster.kind.women=Women
+roster.kind.young_women=Young women
 
 roster.level=Lv {0}
 
@@ -1538,6 +1572,8 @@ settings.partner.stance.help=Their combat stance, kept after a load. Off: the ga
 settings.partner.take_orders=Take orders
 settings.partner.take_orders.help=The one of {0} and {1} you are not playing takes the orders switched on below from the Orders sheet, as anyone you employ does. Unmodded, the game gives them none of these. Switching an order off puts back the game's default for it.
 
+settings.sheets.inventory_left=Target inventory to the left
+settings.sheets.inventory_left.help=The inventory of a chest, a person or a body you target moves to the left side while crafting, the vicinity and the roster are closed, and back when one opens. With the sheet there too, the sheet stands on top of it. The button beside its close switches this too.
 settings.sheets.left=Sheet to the left
 settings.sheets.left.help=A character's sheet moves to the left side while crafting, the vicinity and the roster are closed, and back when one opens. The tab on the sheet's edge switches this too.
 
@@ -1614,9 +1650,11 @@ settings.unit.percent={0}%
 settings.unit.seconds={0} s
 
 settings.vicinity.compact=Compact
-settings.vicinity.compact.help=Each holder shows its taken slots in their own order, then one count of how many are free, instead of every slot. The Compact box at the foot of the vicinity window sets this too.
+settings.vicinity.compact.help=Each holder shows its taken slots in their own order, then one count of how many are free, instead of every slot. The button beside the sort order in Vicinity also controls this.
+settings.vicinity.group_type=Group by type
+settings.vicinity.group_type.help=Keep bodies together, chests together and so on. The nearest comes first within each group.\nOff  nearest first across the whole list.\nOnly the display order changes.
 settings.vicinity.hold_order=Hold the order
-settings.vicinity.hold_order.help=While the pointer is on the list, nothing in it moves under the pointer. Rows keep their places. A row whose thing goes out of reach or is gone stays where it was, frozen and unusable, and new rows join at the bottom. A row that has come nearer than one above it wears an arrow, and the list re-sorts once the pointer leaves.\nOff  always nearest first
+settings.vicinity.hold_order.help=While the pointer is anywhere in Vicinity, scrolling keeps the rows in order. Unavailable rows freeze and new rows appear at the bottom. An arrow marks a row that belongs higher. The list sorts again when the pointer leaves the window.\nOff  keep sorting while scrolling.
 
 settings.vitals.health_at=Health low at
 settings.vitals.health_at.help=Of your maximum health. Critical comes at half of it.

@@ -193,11 +193,27 @@ namespace IslandUI
                     PutDownHeld();
                     return;
                 }
-                // a held favourite goes only where it stays yours (FavouriteRules)
-                if (FavouriteRules.Leaves(inv, inv.hoverSlot, slot))
+                // a cell not yours asks the gate (ContainerPolicy): what it refuses
+                // stays in hand, as the game keeps it - and a favourite goes home
+                bool intoYours = FavouriteMoves.Yours(inv, slot);
+                if (!intoYours
+                    && ContainerPolicy.Refuses(_mn, inv.hoverSlot, plate != null ? plate.Container : null, out int caution))
                 {
-                    FavouriteRules.Refuse();
-                    HomeHeld();
+                    Refuse(caution);
+                    if (caution == ContainerPolicy.Kept)
+                    {
+                        HomeHeld();
+                    }
+                    return;
+                }
+                // and one of yours, for what comes in from outside them: the carry
+                // limit, as the game's own click asks it (ItemSlot.OnClick: a held
+                // item from a container into your bag, traded for what the cell
+                // holds). Moving within your bags carries nothing more.
+                if (intoYours && HeldFromOutside(inv)
+                    && ContainerPolicy.RefusesYours(_mn, inv.hoverSlot.itemKey, slot.itemKey, out caution))
+                {
+                    Refuse(caution);
                     return;
                 }
                 if (plate != null && ContainerPolicy.IsPlanter(plate.Container))
@@ -448,6 +464,20 @@ namespace IslandUI
             HeldOrigin.Place(inv, cell.Slot);
         }
 
+        // Did the hand's item come from outside your bags? Our grabs and trades know
+        // the cell (HeldOrigin.SourceOf; the grab's own cell is not it after a trade);
+        // a grab of the game's own panel says it by originSlotID, a Shared Bag cell
+        // below the container mark.
+        private static bool HeldFromOutside(InventoryManager inv)
+        {
+            ItemSlot from = HeldOrigin.SourceOf(inv);
+            if (from != null)
+            {
+                return !FavouriteMoves.Yours(inv, from);
+            }
+            return _heldOffGround || inv.originSlotID >= HeldOrigin.OutOfAContainer;
+        }
+
         private static bool LiftedFromLoadout()
         {
             Plate plate = _grabSource != null ? PlateOf(_grabSource) : null;
@@ -572,6 +602,57 @@ namespace IslandUI
             Plugin.Log.LogInfo("Butchered " + key);
             _nextRefresh = 0f;
             Refresh();
+        }
+
+        // H DROPS THE ITEM UNDER THE CURSOR (GitHub #39). Vanilla's H (GameManager.Update
+        // -> ItemManager.ItemDropShortcut) acts on useSlotID, which our cells never
+        // set, as T does. Its act is done here the same way, on any of our cells: the
+        // whole stack into the hand, then InventoryManager.ItemDrop, which lays it at
+        // your feet or sets a carried person down. A worn item is taken off first, as
+        // vanilla's equip strip does (UnEquip, then the drop), through the Loadout's
+        // own lift. A favourite is refused before anything moves (ItemDrop would
+        // refuse it too, after the lift); a cell of a pile on the ground is on the
+        // ground already. Read through Input, so the keymap's "Drop Item" moves it.
+        private static void DropHovered(CellView cell)
+        {
+            ItemSlot slot = cell.Slot;
+            Plate plate = PlateOf(cell);
+            InventoryManager inv = _mn.inventory;
+            if (slot == null || string.IsNullOrEmpty(slot.itemKey) || inv == null
+                || (plate != null && GroundPiles.Is(plate.Container)))
+            {
+                return;
+            }
+            if (Favourites.IsFavourite(slot))
+            {
+                FavouriteRules.Refuse();
+                return;
+            }
+            string key = slot.itemKey;
+            int count = slot.stack;
+            if (plate != null && plate.IsLoadout)
+            {
+                LoadoutClick(plate, cell);   // unequipped into the hand
+                if (HandEmpty())
+                {
+                    return;
+                }
+            }
+            else
+            {
+                inv.SlotToSlot(slot, inv.hoverSlot);
+                HeldOrigin.From(inv, slot);
+                ReportWrite(plate, slot);
+            }
+            if (_mn.sound != null && _mn.gameMN != null && _mn.gameMN.player != null)
+            {
+                _mn.sound.GoSound(12, _mn.gameMN.player.transform.position, randomPitch: true);
+            }
+            inv.ItemDrop(inv.hoverSlot);
+            NormalizeHover();
+            InvalidateReachScan();
+            Plugin.Log.LogInfo($"H: dropped {key} x{count}");
+            AfterCtrlMove();
         }
 
         private static void NormalizeHover()

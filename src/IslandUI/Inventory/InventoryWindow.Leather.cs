@@ -173,6 +173,8 @@ namespace IslandUI
             SetShown(plate.LeatherRule, false);
             SetShown(plate.SectionCount, false);
             SetShown(plate.SectionFade, false);
+            SetShown(plate.CarryIcon, false);
+            SetShown(plate.CarryText, false);
             plate.LeatherGap = 0f;
         }
 
@@ -212,6 +214,17 @@ namespace IslandUI
             SetShown(title, true);
             string owner = frame.LeatherOwner;
             bool named = !string.IsNullOrEmpty(owner);
+            float nameX = left + tw + 17f * LeatherPx + 18f * LeatherPx;
+            // where the head's right-hand things begin: the close key, and the dock
+            // chip when there is one
+            float headRight = frame.Window.Rect.sizeDelta.x - LeatherCloseFromRight - 20f * LeatherPx
+                - InvChipReserve(group);
+            // ...and where the carry total ends: the header chips' gap (TileGap)
+            // short of the close key's left edge, or of the dock chip's
+            float carryRight = frame.Window.Rect.sizeDelta.x - LeatherCloseFromRight - LeatherCloseSize * 0.5f
+                - TileGap - InvChipReserve(group);
+            float carryLeft = PlaceCarryTotal(frame, group, mid, nameX,
+                named ? frame.LeatherName.GetPreferredValues(owner).x : 0f, carryRight);
             if (named)
             {
                 float barX = left + tw + 17f * LeatherPx;
@@ -223,13 +236,101 @@ namespace IslandUI
                 }
                 float nx = barX + 18f * LeatherPx;
                 Theme.Place(name, nx, mid - 15f * LeatherPx,
-                    Mathf.Max(8f, frame.Window.Rect.sizeDelta.x - nx - LeatherCloseFromRight - 20f * LeatherPx),
+                    Mathf.Max(8f, Mathf.Min(headRight, carryLeft) - nx),
                     30f * LeatherPx);
             }
             SetShown(frame.LeatherBar, named);
             SetShown(frame.LeatherName, named);
             Theme.Place(frame.LeatherRule, left, 52f * LeatherPx, _groupW[group], LeatherPx);
             SetShown(frame.LeatherRule, true);
+        }
+
+        // THE CARRY TOTAL (design A, Island UI 0.9.11): on YOUR bag's head, by
+        // your name, the game's weight and how many heavy items you carry against
+        // your limit - "2/3 carried", "3/3 full" at the limit. The two numbers
+        // are the ones the move gate refuses by (ContainerPolicy.Carried, caution
+        // 16), so the head and the refusal never disagree; read once per refresh,
+        // and every move, drag and swap refreshes. Nobody else's window repeats
+        // it, and a target's stock is not counted. Carrying nothing heavy, it is
+        // not shown at all (weight included), and the first heavy item brings it
+        // back. A long name keeps its room: the word goes first ("2/3"), then the
+        // whole total, and the HUD's own counter still says it. Returns where it
+        // begins (headRight when hidden).
+        private const float CarryGap = 12f * LeatherPx;
+
+        private static float PlaceCarryTotal(Plate frame, int group, float mid, float nameX, float nameW,
+            float headRight)
+        {
+            bool mine = group == GroupOwn;
+            Sprite weight = mine ? Theme.HeavyWeight(_mn) : null;
+            int count = 0, max = 0;
+            bool shown = weight != null && ContainerPolicy.Carried(_mn, out count, out max) && max > 0 && count > 0;
+            if (shown && frame.CarryText == null)
+            {
+                Transform at = frame.Window.Go.transform;
+                frame.CarryText = LeatherText(at, "CarryTotal", false, LeatherOwnerSize, LeatherOwnerInk,
+                    TextAlignmentOptions.MidlineRight);
+                var go = Owned.New("CarryWeight");
+                go.transform.SetParent(at, false);
+                frame.CarryIcon = go.AddComponent<Image>();
+                frame.CarryIcon.raycastTarget = false;
+                frame.CarryIcon.preserveAspect = true;
+                go.SetActive(false);
+            }
+            float begins = headRight;
+            if (shown)
+            {
+                bool full = count >= max;
+                string label = full ? Shared.Loc.Get("inv.carry.full", "{0}/{1} full", count, max)
+                    : Shared.Loc.Get("inv.carry.count", "{0}/{1} carried", count, max);
+                string bare = count + "/" + max;
+                float icon = 18f * LeatherPx;
+                float iconGap = 5f * LeatherPx;
+                // the room left after the name: the long label, the short one, or none
+                float room = headRight - nameX - nameW - CarryGap;
+                float w = frame.CarryText.GetPreferredValues(label).x;
+                if (icon + iconGap + w > room)
+                {
+                    label = bare;
+                    w = frame.CarryText.GetPreferredValues(label).x;
+                }
+                shown = icon + iconGap + w <= room || nameW <= 0f;
+                if (shown)
+                {
+                    if (frame.CarryText.text != label)
+                    {
+                        frame.CarryText.text = label;
+                    }
+                    frame.CarryText.color = full ? LeatherCream : LeatherOwnerInk;
+                    Theme.Place(frame.CarryText, headRight - w - 2f, mid - 15f * LeatherPx, w + 2f, 30f * LeatherPx);
+                    frame.CarryIcon.sprite = weight;
+                    float ix = headRight - w - 2f - iconGap - icon;
+                    Theme.Place(frame.CarryIcon, ix, mid - icon * 0.55f, icon, icon * 1.03f);
+                    begins = ix - CarryGap;
+                }
+            }
+            SetShown(frame.CarryText, shown);
+            SetShown(frame.CarryIcon, shown);
+            return begins;
+        }
+
+        // For the harness, read-only: what your bag's head says of the carry
+        // limit, and the two numbers the move gate reads - the smoke scenario
+        // asserts they agree after a move.
+        internal static string CarryTotalProbe()
+        {
+            string said = "-";
+            for (int i = 0; i < _platesUsed && i < Plates.Count; i++)
+            {
+                Plate p = Plates[i];
+                if (p.IsGroupFrame && p.Group == GroupOwn)
+                {
+                    said = p.CarryText != null && p.CarryText.gameObject.activeInHierarchy ? p.CarryText.text.Replace(' ', '_') : "hidden";
+                    break;
+                }
+            }
+            ContainerPolicy.Carried(_mn, out int count, out int max);
+            return "head=" + said + " gate=" + count + "/" + max;
         }
 
         // ---------- the sections ----------

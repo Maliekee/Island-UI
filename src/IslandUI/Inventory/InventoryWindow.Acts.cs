@@ -347,12 +347,27 @@ namespace IslandUI
             // A GATEWAY TO OUR CRAFTING WINDOW, as the HUD's chip opens it, onto the
             // bench's section (the redirect turns CraftOpen(panel) into the whole
             // menu, that section unfolded and scrolled to)
-            if (!_mn.uiMN.craftPanel.activeSelf)
+            OpenOnStation(panel, () =>
             {
-                CloseReach();
-                _mn.uiMN.LeftPanelState(1);
+                if (!_mn.uiMN.craftPanel.activeSelf)
+                {
+                    CloseReach();
+                    _mn.uiMN.LeftPanelState(1);
+                }
+                _mn.inventory.CraftOpen(panel);
+            });
+        }
+
+        // A holder's Craft: the window opens on that holder's station (the
+        // crafting window's own bench token), asked for this press alone
+        internal static void OpenOnStation(int panel, System.Action open)
+        {
+            if (panel != 0 && Settings.CustomGrid.Value)
+            {
+                BrowserShell.AskStationOnOpen(panel);
             }
-            _mn.inventory.CraftOpen(panel);
+            try { open(); }
+            finally { BrowserShell.DropStationAsk(); }
         }
 
         // The three, on the real slots. Vanilla's "main" is the Shared Bag -
@@ -409,19 +424,13 @@ namespace IslandUI
                 {
                     sources.AddRange(yours);
                 }
-                bool intoBag = Shared.ContainerKinds.IsCharacterBag(chest);
                 for (int i = 0; i < sources.Count; i++)
                 {
                     string key = sources[i] != null ? sources[i].itemKey : null;
-                    // a favourite stays in the bag, whichever of the two moves,
-                    // and so does a tool on the tool belt
-                    if (Favourites.IsFavourite(sources[i]) || ToolBelt.IsHung(sources[i]))
-                    {
-                        continue;
-                    }
-                    // vanilla's gate on a person's bag: no oversized carry items
-                    // (NPCToNPCCheck, caution 30) - skipped here, not refused
-                    if (intoBag && !string.IsNullOrEmpty(key) && _mn.npcMN != null && _mn.npcMN.CheckCarrySize(key))
+                    // a tool on the tool belt stays in the bag, whichever of the two
+                    // moves, and so does what the container refuses (a favourite, a
+                    // captive for a person's bag): skipped here, not refused
+                    if (ToolBelt.IsHung(sources[i]) || ContainerPolicy.Refuses(_mn, sources[i], chest, out _))
                     {
                         continue;
                     }
