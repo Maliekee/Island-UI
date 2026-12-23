@@ -27,6 +27,56 @@ namespace IslandUI
             RenderAll();
         }
 
+        // Read-only: the first recipe of the open menu that comes from `panelID` (0 = by
+        // hand) and what it takes, as "itemKey|material:count|...". Free recipes and the
+        // never-spent pot are passed over: a craft of the answer spends something.
+        internal static string RecipeFrom(int panelID)
+        {
+            if (!BrowserShell.Active || _inv == null || _mn == null) return "closed";
+            foreach (CraftInfo r in MenuRecipes())
+            {
+                if (r == null || !AggregatedCrafting.SourceOf.TryGetValue(r, out int source) || source != panelID) continue;
+                ItemData item = _mn.itemMN.FindItem(r.name);
+                if (item == null || !_inv.CraftListCheck(item) || r.required == null || r.required.Length == 0
+                    || Array.Exists(r.required, q => q?.itemData == null || q.count < 1f || q.itemData.name == "pot_00")) continue;
+                return r.name + "|" + string.Join("|", Array.ConvertAll(r.required, q => q.itemData.name + ":" + Mathf.CeilToInt(q.count)));
+            }
+            return "none";
+        }
+
+        // A harness door: show the recipe that makes `itemKey` on the card and press its
+        // Craft once, as a click does, in creative mode or not (put back after). Answers with what is in reach before and after, so
+        // a craft that silently made nothing reads made=0. "closed" when no crafting
+        // window is up, "absent" when the recipe is not in this menu.
+        internal static string HarnessCraft(string itemKey, bool creative)
+        {
+            if (!BrowserShell.Active || _inv == null || _mn == null || Cards[0] == null) return "closed";
+            CraftInfo recipe = Array.Find(MenuRecipes(), r => r != null && r.name == itemKey);
+            if (recipe == null) return "absent";
+            ResetChain();
+            ShowVisit(new Link { Recipe = recipe, Item = _mn.itemMN.FindItem(recipe.name) }, 1);
+            int panel = AggregatedCrafting.SourceOf.TryGetValue(recipe, out int source) ? source : -1;
+            string material = recipe.required != null && recipe.required.Length > 0 && recipe.required[0].itemData != null
+                ? recipe.required[0].itemData.name : itemKey;
+            bool was = _mn.gameMN.creative;
+            _mn.gameMN.creative = creative;
+            try
+            {
+                int available = AvailableCrafts(recipe);
+                float before = CraftingPatches.CountAvailable(_inv, itemKey, false);
+                float stock = CraftingPatches.CountAvailable(_inv, material, false);
+                Cards[0].CraftSelected();
+                float made = CraftingPatches.CountAvailable(_inv, itemKey, false) - before;
+                float spent = stock - CraftingPatches.CountAvailable(_inv, material, false);
+                return $"creative={(creative ? "yes" : "no")} panel={panel} available={available} made={made} spent={spent}";
+            }
+            finally
+            {
+                _mn.gameMN.creative = was;
+                RenderAll();
+            }
+        }
+
         private static int AvailableCrafts(CraftInfo recipe)
         {
             if (recipe == null || _inv == null || _mn == null
@@ -792,7 +842,7 @@ namespace IslandUI
                 PaintCaret();
             }
 
-            private void CraftSelected()
+            public void CraftSelected()
             {
                 if (_craftedFrame == Time.frameCount || _inv.craftPanelID != 0) return;
                 CraftInfo recipe = ShownLink.Recipe;

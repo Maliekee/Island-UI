@@ -58,6 +58,37 @@ namespace Shared
             return _controlled != null && _controlled(gm, who);
         }
 
+        // ---------- items ----------
+
+        private static Action<ItemManager, ItemData, int, bool> _getItem3;
+        private static Action<ItemManager, ItemData, int> _getItem2;
+
+        // ItemManager.GetItem: beta 27625043 added an optional `crafted` (a crafted animal
+        // gets its life, and is refused when too heavy to carry). A direct call binds to one
+        // build's signature only, and crafting made nothing on the other (GitHub #40)
+        internal static void GetItem(ItemManager itemMN, ItemData item, int count, bool crafted = false)
+        {
+            if (_getItem3 == null && _getItem2 == null)
+            {
+                MethodInfo m = AccessTools.Method(typeof(ItemManager), "GetItem", new[] { typeof(ItemData), typeof(int), typeof(bool) });
+                if (m != null)
+                {
+                    _getItem3 = (Action<ItemManager, ItemData, int, bool>)Delegate.CreateDelegate(typeof(Action<ItemManager, ItemData, int, bool>), m);
+                }
+                else
+                {
+                    m = AccessTools.Method(typeof(ItemManager), "GetItem", new[] { typeof(ItemData), typeof(int) });
+                    if (m == null)
+                    {
+                        throw new MissingMethodException("ItemManager.GetItem: no signature this mod knows");
+                    }
+                    _getItem2 = (Action<ItemManager, ItemData, int>)Delegate.CreateDelegate(typeof(Action<ItemManager, ItemData, int>), m);
+                }
+            }
+            if (_getItem3 != null) { _getItem3(itemMN, item, count, crafted); }
+            else { _getItem2(itemMN, item, count); }
+        }
+
         // ---------- the party ----------
 
         private static MethodInfo _removeFollow;

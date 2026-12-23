@@ -412,23 +412,27 @@ namespace IslandUI
         private static bool CraftItem_Prefix(InventoryManager __instance, int slotID, bool craftableCheck)
         {
             bool bench = __instance.craftPanelID != 0;
-            // Vanilla handles: a bench without sub-inventory, creative mode
+            // Vanilla handles: a bench without sub-inventory
             if (bench && __instance.tmpSubInventory == null)
             {
                 return true;
             }
             InventorySlot focus = bench ? null : FocusBench();
             ManagersScript mn = MnRef(__instance);
-            if (mn == null || mn.gameMN.creative)
+            if (mn == null)
             {
                 return true;
             }
+            // Creative is free, and made here too. The game's own CraftItem finds a recipe in
+            // the rows its CraftOpen drew (on beta 27336145 already); CraftLazyFill replaces that
+            // CraftOpen, so the rows are empty and the game would make nothing (GitHub #40)
+            bool free = mn.gameMN.creative;
 
             // Guard clause mirrors vanilla; CraftableCheckSlot includes our postfix, so
             // recipes funded by the new sources pass here too
             CraftInfo craftInfo = mn.craftMN.craftData[__instance.craftPanelID].craftInfo[slotID - 100];
             ItemData itemData = craftInfo != null ? craftInfo.GetComponent<ItemData>() : null;
-            if (craftInfo == null || itemData == null || (craftableCheck && !__instance.CraftableCheckSlot(slotID - 100)))
+            if (craftInfo == null || itemData == null || (craftableCheck && !free && !__instance.CraftableCheckSlot(slotID - 100)))
             {
                 return false;
             }
@@ -438,7 +442,7 @@ namespace IslandUI
             // with the new source appended as each mode's last resort
             CommonStates commonStates = null;
             int getCount = 1;
-            for (int i = 0; i < craftInfo.required.Length; i++)
+            for (int i = 0; !free && i < craftInfo.required.Length; i++)
             {
                 string reqName = craftInfo.required[i].itemData.name;
                 float count = craftInfo.required[i].count;
@@ -553,7 +557,7 @@ namespace IslandUI
                 }
             }
 
-            mn.itemMN.GetItem(itemData, getCount);
+            Shared.GameCompat.GetItem(mn.itemMN, itemData, getCount, crafted: true);
             return false;
         }
 

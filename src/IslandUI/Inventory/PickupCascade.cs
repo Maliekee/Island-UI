@@ -154,6 +154,12 @@ namespace IslandUI
             {
                 return true;
             }
+            // a craftable animal (beta 27625043) is the game's to place: it gives a crafted
+            // one its life and puts it on the ground when it is too heavy to carry
+            if (tmpItem.name == "animal_doll_01" || tmpItem.name == "animal_snowman_01")
+            {
+                return true;
+            }
             ManagersScript mn = ItemMn(itemMN);
             InventoryManager inv = mn != null ? mn.inventory : null;
             if (inv == null)
@@ -231,7 +237,7 @@ namespace IslandUI
                 inv.SlotToSlot(parked, inv.equipSlot);
             }
             int before = stack.stack;
-            mn.itemMN.GetItem(data, 1);
+            Shared.GameCompat.GetItem(mn.itemMN, data, 1);
             bool onStack = stack.stack == before + 1;
             bool split = InShared(inv, data.name);
             // undo: the one taken back off wherever it went, the parked item home
@@ -262,8 +268,8 @@ namespace IslandUI
             data.maxStack = 0;
             try
             {
-                mn.itemMN.GetItem(data, 1);
-                mn.itemMN.GetItem(data, 1);
+                Shared.GameCompat.GetItem(mn.itemMN, data, 1);
+                Shared.GameCompat.GetItem(mn.itemMN, data, 1);
             }
             finally
             {

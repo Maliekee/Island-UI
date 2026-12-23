@@ -159,7 +159,7 @@ namespace IslandUI
             {
                 return "no item " + key;
             }
-            mn.itemMN.GetItem(data, Mathf.Max(1, count));
+            Shared.GameCompat.GetItem(mn.itemMN, data, Mathf.Max(1, count));
             return "gave " + key + " x" + count;
         }
 

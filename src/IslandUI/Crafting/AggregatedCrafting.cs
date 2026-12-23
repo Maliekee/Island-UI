@@ -52,6 +52,7 @@ namespace IslandUI
             ["bench_spring"] = 29,
             ["bench_drink"] = 30,
             ["bench_cassie"] = 16,      // Cassie's own recipes, as she has them
+            ["bench_winter"] = 31,      // beta 27625043; the terminal's own number before it
             [TerminalKey] = TerminalPanel,
         };
 
@@ -60,7 +61,9 @@ namespace IslandUI
         // So it is never a panel here - in reach, it stands for the benches inside it
         // (TerminalBenches), and a Craft on it opens the menu at the top.
         internal const string TerminalKey = "machine_cassie";
-        internal const int TerminalPanel = 31;
+        // The game's number for it since beta 27625043, which gave 31 to the Winter bench.
+        // Before that the terminal was 31, a panel with no recipe array (RecipesOf null).
+        internal const int TerminalPanel = int.MaxValue;
 
         private static void TerminalBenches(InventorySlot terminal, HashSet<int> result)
         {
@@ -172,7 +175,7 @@ namespace IslandUI
         [HarmonyPatch(nameof(InventoryManager.CraftOpen))]
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)] // before every other CraftOpen prefix
-        private static void CraftOpen_RedirectPrefix(ref int id)
+        private static void CraftOpen_RedirectPrefix(InventoryManager __instance, ref int id)
         {
             if (!Settings.CustomGrid.Value)
             {
@@ -184,7 +187,9 @@ namespace IslandUI
                 // section (BrowserShell.RevealPanel) - never its recipes alone: the
                 // game's own bench panel is what the one menu replaces. The
                 // terminal has no section: its benches' recipes are in the menu.
-                BrowserShell.RevealPanel = id == TerminalPanel ? 0 : id;
+                ManagersScript mn = MnRef(__instance);
+                bool terminal = id == TerminalPanel || (mn != null && RecipesOf(mn, id) == null);
+                BrowserShell.RevealPanel = terminal ? 0 : id;
                 id = 0;
             }
         }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.12
+
+A quick fix for the game's December 23 beta update, which stopped crafting from working.
+
+### Fixed
+
+- **Crafting works again on the game's newest beta update.** The Craft button did nothing there ([#40](https://github.com/Maliekee/Island-UI/issues/40)).
+- **Crafting in creative mode works again.** It made nothing on the previous beta either.
+- The new Winter Workbench's recipes show in the crafting menu.
+
 ## 0.9.11
 
 A new look for crafting and its search, a tidier Vicinity, and item moves that keep the game's rules on every route. Tested on both the normal game and the beta: the normal game's current build and the beta's December 12 build.
