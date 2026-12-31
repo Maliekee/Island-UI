@@ -590,6 +590,64 @@ namespace IslandUI
             CommonStates who = go != null ? go.GetComponent<CommonStates>() : null;
             PlayerMove p = _mn != null && _mn.gameMN != null ? _mn.gameMN.pMove : null;
             if (who == null || p == null) { return "nobody at " + spec.Substring(bar + 1); }
+            InventorySlot rack = NearestRack(key, p);
+            if (rack == null) { return "no rack " + key; }
+            ItemSlot slot = _mn.inventory.GetCurrentItemSlot(rack, 0);
+            if (!string.IsNullOrEmpty(slot.itemKey)) { return "rack slot 0 holds " + slot.itemKey; }
+            string item = _mn.itemMN.NPCIDToItem(who.npcID, who);
+            if (string.IsNullOrEmpty(item)) { return "no item for npc " + who.npcID; }
+            NPCMove move = who.GetComponent<NPCMove>();
+            _racked = who;
+            _rackedDead = who.dead;
+            _rackedType = move != null ? move.npcType : NPCMove.NPCType.Aggress;
+            _rackedAt = who.transform.position;
+            _mn.itemMN.ItemToSlot(_mn.itemMN.FindItem(item), slot, 1);
+            who.dead = 5;
+            slot.common = who;
+            who.gameObject.SetActive(false);
+            _mn.gameMN.BodyRackCheck(rack, 0);
+            return "put " + who.charaName + " (npc " + who.npcID + ", " + item + ") into " + key;
+        }
+
+        // ...and out again, the scenario's clean-up: the rack's slot 0 emptied and the
+        // machine shown empty (BodyRackCheck on an empty slot), the person back where
+        // HarnessPutInRack found them, in the state it found them in - for anyone else
+        // in the slot, as the game's InventoryManager.DropNPC lays a dropped body down
+        private static CommonStates _racked;
+        private static int _rackedDead;
+        private static NPCMove.NPCType _rackedType;
+        private static Vector3 _rackedAt;
+
+        internal static string HarnessTakeOutOfRack(string key)
+        {
+            PlayerMove p = _mn != null && _mn.gameMN != null ? _mn.gameMN.pMove : null;
+            if (p == null) { return "no player"; }
+            InventorySlot rack = NearestRack(key, p);
+            if (rack == null) { return "no rack " + key; }
+            ItemSlot slot = _mn.inventory.GetCurrentItemSlot(rack, 0);
+            CommonStates who = slot.common;
+            if (string.IsNullOrEmpty(slot.itemKey) || who == null) { return "empty " + key; }
+            bool ours = ReferenceEquals(who, _racked);
+            _mn.inventory.SlotClear(slot);
+            _mn.gameMN.BodyRackCheck(rack, 0);
+            who.transform.SetParent(null);
+            _mn.npcMN.NPCTeleport(who, ours ? _rackedAt : p.transform.position);
+            who.dead = ours ? _rackedDead : 0;
+            who.gameObject.SetActive(true);
+            _mn.npcMN.NPCtoObj(who.gameObject, false);
+            NPCMove move = who.GetComponent<NPCMove>();
+            if (move != null)
+            {
+                move.npcType = ours ? _rackedType : move.npcType;
+                move.actType = ours && _rackedDead == 0 ? NPCMove.ActType.Idle : NPCMove.ActType.Dead;
+            }
+            _racked = null;
+            return "took " + who.charaName + " (npc " + who.npcID + ") out of " + key
+                + (ours ? ", back where they were" : ", laid down by you");
+        }
+
+        private static InventorySlot NearestRack(string key, PlayerMove p)
+        {
             InventorySlot rack = null;
             float bestD = float.MaxValue;
             foreach (ItemInfo info in Object.FindObjectsOfType<ItemInfo>())
@@ -599,17 +657,7 @@ namespace IslandUI
                 float d = s != null ? (info.transform.position - p.transform.position).sqrMagnitude : float.MaxValue;
                 if (d < bestD) { bestD = d; rack = s; }
             }
-            if (rack == null) { return "no rack " + key; }
-            ItemSlot slot = _mn.inventory.GetCurrentItemSlot(rack, 0);
-            if (!string.IsNullOrEmpty(slot.itemKey)) { return "rack slot 0 holds " + slot.itemKey; }
-            string item = _mn.itemMN.NPCIDToItem(who.npcID, who);
-            if (string.IsNullOrEmpty(item)) { return "no item for npc " + who.npcID; }
-            _mn.itemMN.ItemToSlot(_mn.itemMN.FindItem(item), slot, 1);
-            who.dead = 5;
-            slot.common = who;
-            who.gameObject.SetActive(false);
-            _mn.gameMN.BodyRackCheck(rack, 0);
-            return "put " + who.charaName + " (npc " + who.npcID + ", " + item + ") into " + key;
+            return rack;
         }
 
         // ...or onto the nearest one carrying a component, by its type's name - a person
@@ -696,8 +744,27 @@ namespace IslandUI
             {
                 return "no target";
             }
+            _stoodFrom = p.transform.position;
             StandBy(p, at.transform);
             return "by " + at.name;
+        }
+
+        // ...and back where the last HarnessStandByTarget found the player, so a
+        // scenario that walked up to someone leaves the next one standing where it
+        // was (near the benches the crafting scenarios read)
+        private static Vector3? _stoodFrom;
+
+        internal static string HarnessStandBack()
+        {
+            PlayerMove p = _mn != null && _mn.gameMN != null ? _mn.gameMN.pMove : null;
+            if (p == null || _stoodFrom == null)
+            {
+                return "no step to take back";
+            }
+            p.transform.position = _stoodFrom.Value;
+            _lastHere = p.transform.position;
+            _stoodFrom = null;
+            return "back";
         }
 
         // ...where the nearest person called `name` stands on screen, in game pixels

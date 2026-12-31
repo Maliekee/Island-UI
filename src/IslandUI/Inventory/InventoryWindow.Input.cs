@@ -573,16 +573,27 @@ namespace IslandUI
         // handed over by PickUpItem(destroy: false), as looting its body would. From
         // a cage trap, the write is reported (TrapLoad) so the creature leaves the
         // cage. Read through Input, not RawInput, so the keymap's "Disassemble
-        // Animal" binding moves it with vanilla's.
+        // Animal" binding moves it with vanilla's. An animal of yours is spared, as
+        // vanilla spares it since beta 27625043; here on every game build.
         private static bool Butchers(CellView cell)
         {
             ItemSlot slot = cell != null ? cell.Slot : null;
-            if (slot == null || slot.toolType != ItemData.ToolType.Animal || !HandEmpty())
+            if (slot == null || slot.toolType != ItemData.ToolType.Animal || !HandEmpty() || IsYourAnimal(slot))
             {
                 return false;
             }
             Plate plate = PlateOf(cell);
             return plate != null && !plate.IsLoadout && LootOf(slot) != null;
+        }
+
+        // DisassembleAnimal's own test: a carried friend or favourite keeps its person on
+        // the slot. A plain null check, as the game's: the person's fields answer even
+        // when its object is gone.
+        private static bool IsYourAnimal(ItemSlot slot)
+        {
+            CommonStates who = slot.common;
+            return !ReferenceEquals(who, null)
+                && (who.employ == CommonStates.Employ.Friend || who.employ == CommonStates.Employ.Favorite);
         }
 
         private static DropItem LootOf(ItemSlot slot)
@@ -602,6 +613,69 @@ namespace IslandUI
             Plugin.Log.LogInfo("Butchered " + key);
             _nextRefresh = 0f;
             Refresh();
+        }
+
+        // For the harness (butcher-spares-friends): the first animal on screen, carried as
+        // one of yours. `on` 1 lends its slot the person of one of your friends, as
+        // NPCManager.Carry leaves it; 0 gives the slot its own back. Answers where the
+        // cell is (as HarnessCellOf does), whether the pointer is over it, and whether T
+        // would butcher it as nobody's, as a stranger, a Friend and a Favorite.
+        private static ItemSlot _lentTo;
+        private static CommonStates _lentWas;
+
+        internal static string HarnessFriendAnimal(int on)
+        {
+            if (_lentTo != null)
+            {
+                if (_lentTo.toolType == ItemData.ToolType.Animal) { _lentTo.common = _lentWas; }
+                _lentTo = null;
+                _lentWas = null;
+            }
+            if (on == 0)
+            {
+                return "restored";
+            }
+            CommonStates friend = _mn != null && _mn.npcMN != null
+                ? _mn.npcMN.friendList.Find(c => c != null && c.employ == CommonStates.Employ.Friend) : null;
+            CellView cell = null;
+            foreach (Plate plate in ShownPlates())
+            {
+                for (int c = 0; cell == null && !plate.IsLoadout && c < plate.Shown && c < plate.Cells.Count; c++)
+                {
+                    ItemSlot s = plate.Cells[c].Slot;
+                    if (s != null && s.toolType == ItemData.ToolType.Animal && LootOf(s) != null) { cell = plate.Cells[c]; }
+                }
+            }
+            if (friend == null || cell == null)
+            {
+                return friend == null ? "none: no friend to lend" : "none: no animal on screen";
+            }
+            _lentTo = cell.Slot;
+            _lentWas = cell.Slot.common;
+            _lentTo.common = null;
+            string would = " nobody=" + Butchers(cell);
+            _lentTo.common = friend;
+            CommonStates.Employ was = friend.employ;
+            friend.employ = CommonStates.Employ.None;
+            would += " stranger=" + Butchers(cell);
+            friend.employ = CommonStates.Employ.Favorite;
+            would += " favorite=" + Butchers(cell);
+            friend.employ = was;
+            would += " friend=" + Butchers(cell);
+            Canvas canvas = cell.Rect.GetComponentInParent<Canvas>();
+            Camera cam = canvas != null && canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? canvas.rootCanvas.worldCamera : null;
+            Vector2 at = RectTransformUtility.WorldToScreenPoint(cam, cell.Rect.TransformPoint(cell.Rect.rect.center));
+            return Mathf.RoundToInt(at.x) + "," + Mathf.RoundToInt(Screen.height - at.y)
+                + " key=" + _lentTo.itemKey + would + HarnessLentAnimal();
+        }
+
+        // ...and that slot now: what it holds, whether the pointer is over it
+        internal static string HarnessLentAnimal()
+        {
+            return _lentTo == null ? " none"
+                : " holds=" + (string.IsNullOrEmpty(_lentTo.itemKey) ? "-" : _lentTo.itemKey)
+                    + " hover=" + (_leatherHover != null && ReferenceEquals(_leatherHover.Slot, _lentTo));
         }
 
         // H DROPS THE ITEM UNDER THE CURSOR (GitHub #39). Vanilla's H (GameManager.Update

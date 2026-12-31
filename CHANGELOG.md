@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.13
+
+Three fixes. Tested on the game's December 25 build, which the normal game and the beta now share.
+
+### Fixed
+
+- **Items are no longer doubled when another mod also places them in your bags.** Crafting, harvesting or picking up one could give you two ([#41](https://github.com/Maliekee/Island-UI/issues/41)).
+- **T no longer butchers an animal friend you carry.** The game has spared your friends and favorites since its December 23 update, and Island UI's windows now do too.
+- **Dismantling works with a full Shared Bag again.** Since the same update it was refused even with room in your own bag. The item goes to your own bag now.
+
 ## 0.9.12
 
 A quick fix for the game's December 23 beta update, which stopped crafting from working.

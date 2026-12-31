@@ -40,6 +40,13 @@ namespace IslandUI
     // which vanilla moves with ItemDataTransfer (:327). A cascade that used plain
     // ItemToSlot would silently reset a picked-up weapon's stats, so the empty-slot
     // step takes the source slot and repeats that transfer.
+    //
+    // ANOTHER MOD MAY PLACE ITEMS TOO. Harmony runs every prefix, also after one has
+    // skipped the original, so a mod that places the item itself and skips vanilla would
+    // see it placed a second time here (GitHub #41: one picked up, two in the bag).
+    // __runOriginal says whether an earlier prefix skipped; then the item is dealt with
+    // and both prefixes leave it alone. A prefix that runs after ours finds nothing left
+    // to place: the count, or the world item's stack, is 0 by then.
     [HarmonyPatch(typeof(ItemManager))]
     internal static class PickupCascade
     {
@@ -48,8 +55,12 @@ namespace IslandUI
 
         [HarmonyPatch(nameof(ItemManager.GetItem))]
         [HarmonyPrefix]
-        private static bool GetItem_Prefix(ItemManager __instance, ItemData tmpItem, ref int count)
+        private static bool GetItem_Prefix(ItemManager __instance, ItemData tmpItem, ref int count, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
             try
             {
                 return Cascade(__instance, tmpItem, ref count);
@@ -64,8 +75,12 @@ namespace IslandUI
 
         [HarmonyPatch(nameof(ItemManager.ItemDropToSlot))]
         [HarmonyPrefix]
-        private static bool ItemDropToSlot_Prefix(ItemManager __instance, ItemSlot tmpItem)
+        private static bool ItemDropToSlot_Prefix(ItemManager __instance, ItemSlot tmpItem, bool __runOriginal)
         {
+            if (!__runOriginal)
+            {
+                return false;
+            }
             try
             {
                 return CascadeWorldItem(__instance, tmpItem);
@@ -428,6 +443,9 @@ namespace IslandUI
         private static readonly AccessTools.FieldRef<GameManager, ManagersScript> GameMn =
             AccessTools.FieldRefAccess<GameManager, ManagersScript>("mn");
 
+        private static readonly AccessTools.FieldRef<BuildManager, ManagersScript> BuildMn =
+            AccessTools.FieldRefAccess<BuildManager, ManagersScript>("mn");
+
         // Carrying a person or a body (state 0; the other states place nothing)
         [HarmonyPatch(nameof(NPCManager.Carry))]
         [HarmonyPrefix]
@@ -476,10 +494,44 @@ namespace IslandUI
             GiveBack(GameMn(__instance), __state);
         }
 
+        // Dismantling: since beta 27625043 RemoveBuildButton looks for room in the Shared
+        // Bag itself and cautions before GetItem, where PickupCascade would have found
+        // yours. Older builds have no such check, and the item ends in the same place.
+        // Not in co-op, where the host answers for it later.
+        [HarmonyPatch(typeof(BuildManager), nameof(BuildManager.RemoveBuildButton))]
+        [HarmonyPrefix]
+        private static void RemoveBuildButton_Prefix(BuildManager __instance, out ItemSlot[] __state)
+        {
+            __state = null;
+            try
+            {
+                ItemInfo prop = __instance.tmpProp != null ? __instance.tmpProp.GetComponent<ItemInfo>() : null;
+                ManagersScript mn = BuildMn(__instance);
+                ItemData item = prop != null && mn != null && mn.itemMN != null ? mn.itemMN.FindItem(prop.itemKey) : null;
+                if (item != null && !Shared.GameCompat.CoopHolds(__instance))
+                {
+                    __state = Lend(mn, item);
+                }
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning($"dismantle cascade skipped — {e}");
+            }
+        }
+
+        [HarmonyPatch(typeof(BuildManager), nameof(BuildManager.RemoveBuildButton))]
+        [HarmonyFinalizer]
+        private static void RemoveBuildButton_Finalizer(BuildManager __instance, ItemSlot[] __state)
+        {
+            GiveBack(BuildMn(__instance), __state);
+        }
+
         // With the Shared Bag full and a free cell in your bag: park one Shared Bag
         // item in that cell, so the routine finds a free Shared Bag cell. Returns
-        // {freed cell, your cell}, or null to leave vanilla to caution.
-        private static ItemSlot[] Lend(ManagersScript mn)
+        // {freed cell, your cell}, or null to leave vanilla to caution. An `item` that
+        // stacks: room on a stack of it in the Shared Bag needs no lending, and one in
+        // your bag is lent before a free cell, like with like.
+        private static ItemSlot[] Lend(ManagersScript mn, ItemData item = null)
         {
             try
             {
@@ -490,6 +542,11 @@ namespace IslandUI
                 }
                 ItemSlot[] bag = PickupCascade.CharacterBag(mn, inv);
                 ItemSlot free = null;
+                if (item != null && bag != null)
+                {
+                    if (StackWithRoom(inv.itemSlot, inv.baseCount, item) != null) { return null; }
+                    free = StackWithRoom(bag, bag.Length, item);
+                }
                 for (int i = 0; bag != null && free == null && i < bag.Length; i++)
                 {
                     if (bag[i] != null && string.IsNullOrEmpty(bag[i].itemKey)) { free = bag[i]; }
@@ -512,6 +569,15 @@ namespace IslandUI
                 Plugin.Log.LogWarning($"carry cascade skipped — {e}");
                 return null;
             }
+        }
+
+        private static ItemSlot StackWithRoom(ItemSlot[] slots, int limit, ItemData item)
+        {
+            for (int i = 0; i < limit && i < slots.Length; i++)
+            {
+                if (slots[i] != null && slots[i].itemKey == item.name && slots[i].stack < item.maxStack) { return slots[i]; }
+            }
+            return null;
         }
 
         // Whatever the routine did: what it placed goes to your cell, the parked
@@ -554,6 +620,79 @@ namespace IslandUI
             if (label != null)
             {
                 label.text = __result.ToString("") + "/" + __instance.CarryMAX().ToString("");
+            }
+        }
+
+        // For the harness (dismantle-into-yours): the nearest building of a kind taken down
+        // through the game's own RemoveBuildButton with every Shared Bag cell full. `stack`
+        // 0: one cell of your bag is free; 1: none is, but a stack of the item there has
+        // room. The bags are put back as they were; the building is gone if it worked.
+        internal static string HarnessDismantle(string itemKey, int stack)
+        {
+            ManagersScript mn = GameObject.Find("Managers")?.GetComponent<ManagersScript>();
+            InventoryManager inv = mn != null ? mn.inventory : null;
+            ItemSlot[] bag = inv != null ? PickupCascade.CharacterBag(mn, inv) : null;
+            ItemData data = bag != null ? mn.itemMN.FindItem(itemKey) : null;
+            if (data == null || bag.Length == 0)
+            {
+                return "none: no bag of yours, or no such item";
+            }
+            if (stack == 1 && data.maxStack < 2)
+            {
+                return "none: " + itemKey + " does not stack";
+            }
+            Vector3 here = mn.gameMN.player.transform.position;
+            ItemInfo prop = null;
+            foreach (ItemInfo b in mn.buildMN.build)
+            {
+                if (b != null && b.itemKey == itemKey && (prop == null
+                    || (b.transform.position - here).sqrMagnitude < (prop.transform.position - here).sqrMagnitude)) { prop = b; }
+            }
+            if (prop == null)
+            {
+                return "none: no " + itemKey + " standing";
+            }
+            // every cell's own content waits in a spare slot; stand-ins take its place
+            var spare = new GameObject("DismantleSpare");
+            spare.SetActive(false);
+            var cells = new System.Collections.Generic.List<ItemSlot>();
+            for (int i = 0; i < inv.baseCount; i++) { cells.Add(inv.itemSlot[i]); }
+            cells.AddRange(bag);
+            var kept = new System.Collections.Generic.List<ItemSlot>();
+            GameObject wasProp = mn.buildMN.tmpProp;
+            try
+            {
+                foreach (ItemSlot cell in cells)
+                {
+                    ItemSlot s = spare.AddComponent<ItemSlot>();
+                    s.itemKey = "";
+                    Swap(cell, s);
+                    kept.Add(s);
+                    cell.itemKey = "stand_in";
+                    cell.stack = 1;
+                }
+                ItemSlot into = bag[bag.Length - 1];
+                into.itemKey = stack == 1 ? itemKey : "";
+                into.stack = stack == 1 ? 1 : 0;
+                int before = into.stack;
+                mn.buildMN.tmpProp = prop.gameObject;
+                mn.buildMN.RemoveBuildButton();
+                bool gone = !mn.buildMN.build.Contains(prop);
+                int strays = 0;
+                foreach (ItemSlot cell in cells)
+                {
+                    if (cell != into && (cell.itemKey != "stand_in" || cell.stack != 1)) { strays++; }
+                }
+                return "gone=" + gone + " yours=" + (into.itemKey == itemKey ? into.stack - before : 0) + " strays=" + strays;
+            }
+            finally
+            {
+                mn.buildMN.tmpProp = wasProp;
+                for (int i = 0; i < kept.Count; i++) { Swap(cells[i], kept[i]); }
+                for (int i = 0; i < inv.baseCount; i++) { Redraw(mn, inv.itemSlot[i]); }
+                Object.Destroy(spare);
+                mn.npcMN.CarryWeightCheck();
+                InventoryWindow.Invalidate();
             }
         }
 
